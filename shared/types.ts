@@ -42,7 +42,57 @@ export interface Settings {
   mailLinks: QuickLink[]
   /** Hover-Menü am Medien-Knopf: Streaming-Dienste */
   mediaLinks: QuickLink[]
+  /** gewählte Geräte (null = Windows-Standard) */
+  mediaDevices: DevicePrefs
+  /** Klang- und Bildverbesserung für Medien */
+  mediaFx: MediaFx
 }
+
+/* ---------------- Medien: Geräte, Klang, Bild, Wiedergabe (siehe shared/mediaHelper.ts) */
+export interface DeviceRef {
+  label: string
+  /** n-tes Gerät mit genau diesem Namen (es gibt doppelte Namen) */
+  nth: number
+}
+
+export interface DevicePrefs {
+  output: DeviceRef | null
+  input: DeviceRef | null
+  camera: DeviceRef | null
+}
+
+export interface MediaFx {
+  audio: { enabled: boolean; eq: number[]; boost: number; voice: number }
+  video: { enabled: boolean; brightness: number; contrast: number; saturation: number; sharpen: number }
+}
+
+export interface MediaStatus {
+  count: number
+  /** Klangverbesserung für das Hauptmedium nicht möglich (DRM/fremde Quelle) */
+  fxBlocked: boolean
+  /** Ton des Hauptmediums läuft gerade durch EQ/Boost */
+  fxActive: boolean
+  playing: boolean
+  loop: boolean
+  rate: number
+  a: number | null
+  b: number | null
+  time: number
+  duration: number
+  pip: boolean
+}
+
+export type MediaCommand =
+  | { type: 'status' }
+  | { type: 'devices'; prefs: DevicePrefs }
+  | { type: 'fx'; fx: MediaFx }
+  | { type: 'loop'; on: boolean }
+  | { type: 'rate'; rate: number }
+  | { type: 'ab'; point: 'a' | 'b' | 'clear' }
+  | { type: 'seek'; delta: number }
+  | { type: 'pip' }
+  | { type: 'toggle' }
+
 
 export interface QuickLink {
   name: string
@@ -207,6 +257,16 @@ export type PagePrompt =
   | { kind: 'save'; webContentsId: number; site: string; username: string; update: boolean }
   | { kind: 'choose'; webContentsId: number; site: string; accounts: { id: string; username: string }[] }
   | { kind: 'otp'; webContentsId: number; site: string; code: string; from: string; subject: string; senderMatches: boolean }
+  | { kind: 'permission'; webContentsId: number; requestId: string; site: string; camera: boolean; microphone: boolean; incognito: boolean }
+
+export type SitePermissionKind = 'camera' | 'microphone'
+
+/** Gemerkte Entscheidung einer Seite (Einstellungen → Sicherheit). */
+export interface SitePermission {
+  origin: string
+  kind: SitePermissionKind
+  decision: 'allow' | 'block'
+}
 
 /** Ein Messpunkt des Ressourcen-Verlaufs (Bytes). */
 export interface ResourceSample {
@@ -333,6 +393,24 @@ export interface BrowserAPI {
     sshClose(sessionId: string): Promise<void>
     onSsh(cb: (e: SshEvent) => void): () => void
   }
+  media: {
+    /** Befehl an die Medien eines Tabs (null = keine Medien gefunden) */
+    command(webContentsId: number, cmd: MediaCommand): Promise<MediaStatus | null>
+    /** lokale Mediendateien wählen → abspielbare Adressen */
+    pickFiles(): Promise<{ name: string; url: string; path: string }[]>
+    /** Datei (z. B. Download) im Player öffnen */
+    fileUrl(path: string): Promise<{ name: string; url: string; path: string } | null>
+    /** Pfad einer hineingezogenen Datei */
+    pathFor(file: File): string
+    /** nicht abspielbare Datei mit dem Windows-Standardprogramm öffnen */
+    openExternal(path: string): Promise<void>
+  }
+  permissions: {
+    /** Antwort auf „Darf diese Seite Kamera/Mikrofon nutzen?“ */
+    respond(requestId: string, allow: boolean, remember: boolean): Promise<void>
+    list(): Promise<SitePermission[]>
+    remove(origin: string, kind: SitePermissionKind): Promise<SitePermission[]>
+  }
   shield: {
     status(): Promise<ShieldStatus>
     /** Blockierte Seite trotzdem öffnen (gilt bis zum Neustart). */
@@ -367,6 +445,11 @@ export const DEFAULT_SETTINGS: Settings = {
   tabSleepMinutes: 30,
   shieldEnabled: true,
   downloadScan: true,
+  mediaDevices: { output: null, input: null, camera: null },
+  mediaFx: {
+    audio: { enabled: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], boost: 100, voice: 0 },
+    video: { enabled: false, brightness: 1, contrast: 1, saturation: 1, sharpen: 0 }
+  },
   mailLinks: [{ name: 'Gmail', url: 'https://mail.google.com/mail/u/0/' }],
   mediaLinks: [
     { name: 'YouTube', url: 'https://www.youtube.com' },
@@ -389,7 +472,8 @@ export const WEB_IPC = {
   pwFillRequest: 'webpw:fill-request',
   pwFill: 'webpw:fill',
   otpField: 'webotp:field',
-  otpFill: 'webotp:fill'
+  otpFill: 'webotp:fill',
+  mediaInit: 'webmedia:init'
 } as const
 
 export const IPC = {
@@ -433,6 +517,13 @@ export const IPC = {
   tabsProblem: 'tabs:problem',
   tabsRecover: 'tabs:recover',
   shieldStatus: 'shield:status',
+  mediaCommand: 'media:command',
+  permRespond: 'perm:respond',
+  permList: 'perm:list',
+  permRemove: 'perm:remove',
+  mediaPick: 'media:pick',
+  mediaFileUrl: 'media:file-url',
+  mediaOpenExternal: 'media:open-external',
   remoteList: 'remote:list',
   remoteSave: 'remote:save',
   remoteDelete: 'remote:delete',

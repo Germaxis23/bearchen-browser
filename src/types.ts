@@ -1,6 +1,6 @@
 import type { RemoteConnection } from '@shared/types'
 
-export type TabKind = 'web' | 'settings' | 'remote' | 'ssh' | 'vnc'
+export type TabKind = 'web' | 'settings' | 'remote' | 'ssh' | 'vnc' | 'player'
 
 export interface Tab {
   id: string
@@ -28,4 +28,4 @@ export interface Tab {
   remote?: RemoteConnection
 }
 
-export type SettingsSection = 'general' | 'quicklinks' | 'themes' | 'adblock' | 'security' | 'extensions' | 'ai' | 'passwords' | 'updates' | 'info'
+export type SettingsSection = 'general' | 'quicklinks' | 'devices' | 'themes' | 'adblock' | 'security' | 'extensions' | 'ai' | 'passwords' | 'updates' | 'info'

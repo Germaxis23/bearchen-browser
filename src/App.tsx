@@ -20,6 +20,8 @@ import { WebViewPane } from '@/components/WebViewPane'
 import { PromptBar } from '@/components/PromptBar'
 import { PageProblem } from '@/components/PageProblem'
 import { RemotePage } from '@/components/RemotePage'
+import { PlayerTab, type PlayerItem } from '@/components/PlayerTab'
+import { initLocalMedia, localMedia } from '@/lib/localMedia'
 import { SshTab } from '@/components/SshTab'
 import { VncTab } from '@/components/VncTab'
 import { WelcomeScreen } from '@/components/WelcomeScreen'
@@ -40,7 +42,7 @@ function makeTab(url: string, partition: string, kind: Tab['kind'] = 'web'): Tab
     partition,
     initialUrl: url,
     url,
-    title: kind === 'settings' ? 'Einstellungen' : kind === 'remote' ? 'Fernzugriff' : '',
+    title: kind === 'settings' ? 'Einstellungen' : kind === 'remote' ? 'Fernzugriff' : kind === 'player' ? 'Medienplayer' : '',
     loading: kind === 'web',
     audible: false,
     muted: false,
@@ -91,6 +93,38 @@ export default function App() {
     setTabs((prev) => [...prev, tab])
     setActiveId(tab.id)
   }, [])
+
+  // ---------------------------------------------------------------- Medienplayer
+  const [playerIncoming, setPlayerIncoming] = useState<PlayerItem[]>([])
+  const openPlayer = useCallback((items: PlayerItem[] = []) => {
+    if (items.length) setPlayerIncoming(items)
+    const existing = stateRef.current.tabs.find((t) => t.kind === 'player')
+    if (existing) return setActiveId(existing.id)
+    const tab = { ...makeTab('', 'persist:main', 'player'), loading: false }
+    setTabs((prev) => [...prev, tab])
+    setActiveId(tab.id)
+  }, [])
+  // „Im Player öffnen“ aus dem Download-Menü
+  useEffect(() => {
+    const onPlay = (e: Event): void => {
+      void api.media.fileUrl((e as CustomEvent<string>).detail).then((item) => item && openPlayer([item]))
+    }
+    window.addEventListener('baerchen:play', onPlay)
+    return () => window.removeEventListener('baerchen:play', onPlay)
+  }, [openPlayer])
+
+  // Geräte und Klang/Bild auch für die Oberfläche selbst (Player-Tab)
+  const mediaReady = useRef(false)
+  useEffect(() => {
+    if (!settings) return
+    if (!mediaReady.current) {
+      initLocalMedia(settings.mediaDevices, settings.mediaFx)
+      mediaReady.current = true
+    } else {
+      localMedia({ type: 'devices', prefs: settings.mediaDevices })
+      localMedia({ type: 'fx', fx: settings.mediaFx })
+    }
+  }, [settings?.mediaDevices, settings?.mediaFx])
 
   // ---------------------------------------------------------------- Fernzugriff
   const openRemote = useCallback(() => {
@@ -343,6 +377,9 @@ export default function App() {
         onLaunchAi={(app, forceTab) => void launchAi(app, forceTab)}
         onOpenSettings={(section) => openSettings(section)}
         onOpenRemote={openRemote}
+        onOpenPlayer={() => openPlayer()}
+        mediaFx={settings.mediaFx}
+        onMediaFx={(mediaFx) => changeSettings({ mediaFx })}
         mailLinks={settings.mailLinks}
         mediaLinks={settings.mediaLinks}
         onAdblockToggle={(enabled) => void api.adblock.setEnabled(enabled)}
@@ -392,6 +429,9 @@ export default function App() {
           .map((t) =>
             t.kind === 'ssh' ? <SshTab key={t.id} conn={t.remote!} active={t.id === activeId} /> : <VncTab key={t.id} conn={t.remote!} active={t.id === activeId} />
           )}
+        {tabs.some((t) => t.kind === 'player') && (
+          <PlayerTab active={activeTab?.kind === 'player'} incoming={playerIncoming} onIncomingHandled={() => setPlayerIncoming([])} />
+        )}
         {activeTab?.kind === 'remote' && <RemotePage onOpenSession={openSession} onOpenUrl={(url) => openTab(url)} />}
         {activeTab?.kind === 'settings' && (
           <SettingsPage

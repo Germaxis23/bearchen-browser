@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Bot, Download, KeyRound, ShieldCheck, TvMinimalPlay, FolderPlus, Info, Palette, Puzzle, RefreshCw, Settings, Shield, Trash2, X } from 'lucide-react'
+import { Bot, Download, Headphones, KeyRound, ShieldCheck, TvMinimalPlay, FolderPlus, Info, Palette, Puzzle, RefreshCw, Settings, Shield, Trash2, X } from 'lucide-react'
 import type { AdblockStatus, AiApp, AiAppStatus, ExtensionEntry, Settings as SettingsT, UpdateState } from '@shared/types'
 import type { SettingsSection } from '@/types'
 import { ThemesSection } from './ThemesSection'
@@ -7,6 +7,7 @@ import { InfoSection } from './InfoSection'
 import { PasswordsSection } from './PasswordsSection'
 import { SecuritySection } from './SecuritySection'
 import { QuickLinksSection } from './QuickLinksSection'
+import { DevicesSection } from './DevicesSection'
 
 interface Props {
   settings: SettingsT
@@ -22,6 +23,7 @@ interface Props {
 const SECTIONS: { id: SettingsSection; label: string; icon: typeof Settings }[] = [
   { id: 'general', label: 'Allgemein', icon: Settings },
   { id: 'quicklinks', label: 'Mail & Medien', icon: TvMinimalPlay },
+  { id: 'devices', label: 'Audio & Kamera', icon: Headphones },
   { id: 'themes', label: 'Design & Themes', icon: Palette },
   { id: 'adblock', label: 'Werbeblocker', icon: Shield },
   { id: 'security', label: 'Sicherheit', icon: ShieldCheck },
@@ -416,6 +418,7 @@ export function SettingsPage(props: Props) {
       <main className="min-w-0 flex-1 overflow-y-auto p-6 md:p-8">
         <div className="mx-auto max-w-3xl space-y-5">
           {props.section === 'general' && <GeneralSection settings={props.settings} onChange={props.onChange} onOpenInProfile={props.onOpenInProfile} />}
+          {props.section === 'devices' && <DevicesSection settings={props.settings} onChange={props.onChange} />}
           {props.section === 'quicklinks' && <QuickLinksSection settings={props.settings} onChange={props.onChange} />}
           {props.section === 'themes' && <ThemesSection onOpenUrl={props.onOpenUrl} />}
           {props.section === 'adblock' && <AdblockSection settings={props.settings} adblock={props.adblock} onChange={props.onChange} />}

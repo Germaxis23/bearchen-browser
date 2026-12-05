@@ -1,7 +1,7 @@
 {
   "name": "bearchen-browser",
   "productName": "Bärchen Browser",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Schneller, privater Desktop-Browser auf Basis von Electron",
   "author": "Germaxis23",
   "license": "UNLICENSED",

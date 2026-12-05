@@ -1,4 +1,5 @@
-import { KeyRound, MailCheck, TriangleAlert, X } from 'lucide-react'
+import { Camera, KeyRound, MailCheck, Mic, TriangleAlert, X } from 'lucide-react'
+import { useState } from 'react'
 import type { PagePrompt } from '@shared/types'
 
 /**
@@ -59,6 +60,7 @@ export function PromptBar({ prompts, onDismiss }: Props) {
             </Card>
           )
         }
+        if (p.kind === 'permission') return <PermissionCard key="permission" p={p} />
         if (p.kind === 'choose') {
           return (
             <Card key="choose" icon={<KeyRound className="size-5" />} title={`Login für ${p.site} einfügen`} onClose={close}>
@@ -98,5 +100,31 @@ export function PromptBar({ prompts, onDismiss }: Props) {
         )
       })}
     </div>
+  )
+}
+
+/** „Darf diese Seite Kamera/Mikrofon nutzen?“ */
+function PermissionCard({ p }: { p: Extract<PagePrompt, { kind: 'permission' }> }) {
+  const [remember, setRemember] = useState(!p.incognito)
+  const respond = (allow: boolean): void => void window.browser.permissions.respond(p.requestId, allow, remember)
+  const what = p.camera && p.microphone ? 'Kamera und Mikrofon' : p.camera ? 'deine Kamera' : 'dein Mikrofon'
+  return (
+    <Card icon={p.camera ? <Camera className="size-5" /> : <Mic className="size-5" />} title={`${p.site} möchte ${what} nutzen`} onClose={() => respond(false)}>
+      <p className="mb-3 text-sm text-fg-muted">Erlaube das nur, wenn du gerade z. B. einen Videoanruf starten willst.</p>
+      {!p.incognito && (
+        <label className="mb-3 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-4 accent-[var(--color-accent)]" />
+          Entscheidung für diese Seite merken
+        </label>
+      )}
+      <div className="flex justify-end gap-2">
+        <button type="button" className={secondary} onClick={() => respond(false)}>
+          Blockieren
+        </button>
+        <button type="button" className={primary} onClick={() => respond(true)}>
+          Erlauben
+        </button>
+      </div>
+    </Card>
   )
 }

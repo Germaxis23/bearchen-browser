@@ -24,6 +24,8 @@ import { initMemoryGuard, watchPage } from './memory'
 import { shield } from './shield'
 import { initDownloads } from './downloads'
 import { initRemote } from './remote'
+import { initSitePermissions } from './sitePermissions'
+import { cleanMediaSettings, initMedia, onMediaSettingsChanged, registerMediaScheme } from './media'
 import { checkForUpdates, getUpdateState, initUpdater, installUpdate, onUpdateState } from './updater'
 import { attachLoginIdentity, CHROME_USER_AGENT, sanitizeUserAgent } from './useragent'
 
@@ -360,7 +362,9 @@ const SETTINGS_KEYS = new Set<keyof Settings>([
   'shieldEnabled',
   'downloadScan',
   'mailLinks',
-  'mediaLinks'
+  'mediaLinks',
+  'mediaDevices',
+  'mediaFx'
 ])
 
 /** Schnellzugriff-Listen säubern: nur http(s), Länge begrenzt. */
@@ -389,6 +393,8 @@ function registerIpc(): void {
   shield.init({ sendToHost })
   initDownloads({ handle, broadcast })
   initRemote(handle)
+  initMedia(handle)
+  initSitePermissions({ handle, sendToHost })
   handle(IPC.shieldStatus, () => shield.status())
   handle(IPC.shieldAllow, (_w, id: number, url: string) => {
     const wc = webContents.fromId(Number(id))
@@ -415,7 +421,9 @@ function registerIpc(): void {
     if ('tabSleepMinutes' in clean) clean.tabSleepMinutes = Math.min(1440, Math.max(0, Math.round(Number(clean.tabSleepMinutes) || 0)))
     for (const k of ['savePasswords', 'otpFromGmail', 'shieldEnabled', 'downloadScan'] as const) if (k in clean) clean[k] = !!clean[k]
     if (clean.mapsProvider && clean.mapsProvider !== 'google' && clean.mapsProvider !== 'apple') delete clean.mapsProvider
+    cleanMediaSettings(clean)
     const next = settingsStore.patch(clean)
+    onMediaSettingsChanged(clean, next)
     if (clean.filterLists) void adBlocker.refresh(false)
     if (clean.webDarkMode !== undefined) darkMode.setEnabled(!!next.webDarkMode)
     for (const p of next.profiles) getBrowsingSession(p === 'main' ? 'persist:main' : `persist:profile-${p}`)
@@ -472,6 +480,8 @@ function registerIpc(): void {
 // ---------------------------------------------------------------------------
 // Start
 // ---------------------------------------------------------------------------
+registerMediaScheme()
+
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null)
   registerIpc()

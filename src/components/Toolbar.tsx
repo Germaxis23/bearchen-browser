@@ -11,6 +11,7 @@ import {
   Moon,
   RotateCw,
   Search,
+  Clapperboard,
   Server,
   Settings,
   Shield,
@@ -20,12 +21,13 @@ import {
   TvMinimalPlay,
   X
 } from 'lucide-react'
-import type { AdblockStatus, AiApp, MapsProvider, QuickLink } from '@shared/types'
+import type { AdblockStatus, AiApp, MapsProvider, MediaFx, QuickLink } from '@shared/types'
 import type { Tab } from '@/types'
 import { displayUrl, hostOf } from '@/lib/url'
 import { MenuItem, Popover } from './Popover'
 import { DownloadsMenu } from './DownloadsMenu'
 import { HoverMenu } from './HoverMenu'
+import { MediaMenu } from './MediaMenu'
 
 interface Props {
   tab: Tab | undefined
@@ -45,6 +47,9 @@ interface Props {
   onLaunchAi: (app: AiApp, forceTab: boolean) => void
   onOpenSettings: (section?: 'adblock' | 'quicklinks') => void
   onOpenRemote: () => void
+  onOpenPlayer: () => void
+  mediaFx: MediaFx
+  onMediaFx: (fx: MediaFx) => void
   mailLinks: QuickLink[]
   mediaLinks: QuickLink[]
   onAdblockToggle: (enabled: boolean) => void
@@ -92,6 +97,8 @@ export const Toolbar = forwardRef<HTMLInputElement, Props>(function Toolbar(prop
       ? 'bärchen://einstellungen'
       : tab?.kind === 'remote'
         ? 'bärchen://fernzugriff'
+        : tab?.kind === 'player'
+          ? 'bärchen://player'
         : tab?.remote
           ? `${tab.kind}://${tab.remote.username ? `${tab.remote.username}@` : ''}${tab.remote.host}:${tab.remote.port}`
           : displayUrl(tab?.url ?? '')
@@ -250,6 +257,10 @@ export const Toolbar = forwardRef<HTMLInputElement, Props>(function Toolbar(prop
         </button>
       ))}
 
+      <MediaMenu tab={tab} fx={props.mediaFx} onFx={props.onMediaFx} />
+      <IconButton label="Medienplayer (lokale Dateien)" onClick={props.onOpenPlayer}>
+        <Clapperboard className="size-4" />
+      </IconButton>
       <IconButton label="Fernzugriff (SSH, Remote Desktop)" onClick={props.onOpenRemote}>
         <Server className="size-4" />
       </IconButton>

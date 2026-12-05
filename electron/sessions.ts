@@ -6,6 +6,7 @@ import { adBlocker } from './adblocker'
 import { attachDownloads } from './downloads'
 import { extensionManager } from './extensions'
 import { settingsStore } from './settings'
+import { requestMediaPermission } from './sitePermissions'
 import { applyChromeIdentity } from './useragent'
 
 /**
@@ -49,17 +50,15 @@ export function configureBrowsingSession(ses: Session, incognito = false): Sessi
   ses.registerPreloadScript({ type: 'frame', id: 'baerchen-web', filePath: join(__dirname, '../preload/webview.js') })
   if (!incognito) void extensionManager.attach(ses)
 
-  // Berechtigungen: sinnvolle Defaults, sensible Dinge nur auf Nachfrage der Seite
-  const allowed = new Set([
-    'fullscreen',
-    'clipboard-sanitized-write',
-    'media',
-    'notifications',
-    'geolocation',
-    'pointerLock',
-    'window-management'
-  ])
-  ses.setPermissionRequestHandler((_wc, permission, callback) => callback(allowed.has(permission)))
+  // Berechtigungen: sinnvolle Defaults; Kamera/Mikrofon nur nach deiner Zustimmung
+  const allowed = new Set(['fullscreen', 'clipboard-sanitized-write', 'notifications', 'geolocation', 'pointerLock', 'window-management'])
+  ses.setPermissionRequestHandler((wc, permission, callback, details) => {
+    if (permission === 'media') {
+      const d = details as Electron.MediaAccessPermissionRequest
+      return requestMediaPermission(wc, d.requestingUrl, d.mediaTypes ?? [], incognito, callback)
+    }
+    callback(allowed.has(permission))
+  })
 
   return ses
 }

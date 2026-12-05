@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
-import { ipcRenderer } from 'electron'
-import type { WEB_IPC as SharedWebIpc } from '@shared/types'
+import { contextBridge, ipcRenderer } from 'electron'
+import type { DevicePrefs, MediaFx, WEB_IPC as SharedWebIpc } from '@shared/types'
+import { installMediaHelper } from '@shared/mediaHelper'
 
 // Kanalnamen hier direkt, nicht importiert: Sandbox-Preloads können keine weiteren Dateien
 // (gemeinsame Build-Chunks) nachladen. `satisfies` stellt sicher, dass sie zu shared/types passen.
@@ -10,7 +11,8 @@ const WEB_IPC = {
   pwFillRequest: 'webpw:fill-request',
   pwFill: 'webpw:fill',
   otpField: 'webotp:field',
-  otpFill: 'webotp:fill'
+  otpFill: 'webotp:fill',
+  mediaInit: 'webmedia:init'
 } as const satisfies typeof SharedWebIpc
 
 /**
@@ -170,3 +172,12 @@ window.addEventListener('DOMContentLoaded', () => {
   scan()
   new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['type', 'style', 'class', 'hidden'] })
 })
+
+// ------------------------------------------------------------------ Medien (Geräte, Klang, Bild, Loop)
+// Muss vor den Skripten der Seite laufen, damit AudioContext/getUserMedia rechtzeitig angepasst sind.
+try {
+  const init = ipcRenderer.sendSync(WEB_IPC.mediaInit) as { prefs: DevicePrefs; fx: MediaFx } | null
+  if (init) contextBridge.executeInMainWorld({ func: installMediaHelper, args: [init] })
+} catch {
+  /* Seite ohne Hauptwelt-Zugriff (z. B. PDF-Ansicht) */
+}

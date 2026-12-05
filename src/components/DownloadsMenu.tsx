@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Archive, ArrowDownToLine, CircleCheck, FileArchive, FolderOpen, LoaderCircle, PackageOpen, ShieldAlert, ShieldCheck, Trash2, TriangleAlert, X } from 'lucide-react'
+import { Archive, Clapperboard, ArrowDownToLine, CircleCheck, FileArchive, FolderOpen, LoaderCircle, PackageOpen, ShieldAlert, ShieldCheck, Trash2, TriangleAlert, X } from 'lucide-react'
 import type { ActionResult, DownloadEntry } from '@shared/types'
 import { Popover } from './Popover'
 
@@ -154,6 +154,19 @@ export function DownloadsMenu() {
                       <button type="button" className={small} disabled={blocked} onClick={() => void api.downloads.open(d.id).then((e) => e && setMsg({ ok: false, message: e }))}>
                         Öffnen
                       </button>
+                      {/\.(mp4|m4v|webm|mkv|mov|ogv|mp3|m4a|aac|wav|flac|ogg|oga|opus|weba)$/i.test(d.filename) && (
+                        <button
+                          type="button"
+                          className={small}
+                          disabled={blocked}
+                          onClick={() => {
+                            setPos(null)
+                            window.dispatchEvent(new CustomEvent('baerchen:play', { detail: d.path }))
+                          }}
+                        >
+                          <Clapperboard className="size-3.5" /> Im Player
+                        </button>
+                      )}
                       {d.archive && (
                         <button type="button" className={small} disabled={blocked || busy} onClick={() => void run(api.archive.extract(d.id))}>
                           <PackageOpen className="size-3.5" /> Entpacken

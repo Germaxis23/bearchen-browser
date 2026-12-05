@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import { IPC, type BrowserAPI } from '@shared/types'
 
 /**
@@ -114,6 +114,18 @@ const api: BrowserAPI = {
     sshForgetHost: (id) => ipcRenderer.invoke(IPC.sshForgetHost, id),
     sshClose: (sid) => ipcRenderer.invoke(IPC.sshClose, sid),
     onSsh: (cb) => subscribe(IPC.sshEvent, cb)
+  },
+  media: {
+    command: (id, cmd) => ipcRenderer.invoke(IPC.mediaCommand, id, cmd),
+    pickFiles: () => ipcRenderer.invoke(IPC.mediaPick),
+    fileUrl: (path) => ipcRenderer.invoke(IPC.mediaFileUrl, path),
+    pathFor: (file) => webUtils.getPathForFile(file),
+    openExternal: (path) => ipcRenderer.invoke(IPC.mediaOpenExternal, path)
+  },
+  permissions: {
+    respond: (id, allow, remember) => ipcRenderer.invoke(IPC.permRespond, id, allow, remember),
+    list: () => ipcRenderer.invoke(IPC.permList),
+    remove: (origin, kind) => ipcRenderer.invoke(IPC.permRemove, origin, kind)
   },
   shield: {
     status: () => ipcRenderer.invoke(IPC.shieldStatus),
