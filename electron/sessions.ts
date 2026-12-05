@@ -1,0 +1,82 @@
+import { session, type Session } from 'electron'
+import { randomBytes } from 'node:crypto'
+import { partitionForProfile } from '@shared/types'
+import { adBlocker } from './adblocker'
+import { extensionManager } from './extensions'
+import { settingsStore } from './settings'
+import { applyChromeIdentity } from './useragent'
+
+/**
+ * Browsing-Sessions:
+ * - "persist:main" plus optionale Profile ("persist:profile-<name>") – Cookies, Logins,
+ *   LocalStorage und Cache bleiben auf der Festplatte (wie ein Chrome-Profil).
+ * - Inkognito ("incognito-<zufall>") – ohne "persist:" liegt alles nur im Arbeitsspeicher;
+ *   jedes Inkognito-Fenster bekommt eine eigene, frische Session. Keine Erweiterungen.
+ */
+
+const configured = new WeakSet<Session>()
+const partitions = new WeakMap<Session, string>()
+
+const INCOGNITO_RE = /^incognito-[a-f0-9]{16}$/
+
+/** Erlaubte Partitionen für <webview>-Tags (Schutz gegen beliebige Partitionen). */
+export function isAllowedPartition(partition: string | undefined): partition is string {
+  return !!partition && (/^persist:(main|profile-[a-z0-9_-]{1,32})$/i.test(partition) || INCOGNITO_RE.test(partition))
+}
+
+export function isIncognitoPartition(partition: string | undefined): boolean {
+  return !!partition && INCOGNITO_RE.test(partition)
+}
+
+export function newIncognitoPartition(): string {
+  return `incognito-${randomBytes(8).toString('hex')}`
+}
+
+export function partitionOf(ses: Session): string | undefined {
+  return partitions.get(ses)
+}
+
+export function configureBrowsingSession(ses: Session, incognito = false): Session {
+  if (configured.has(ses)) return ses
+  configured.add(ses)
+
+  applyChromeIdentity(ses)
+  adBlocker.attach(ses)
+  if (!incognito) void extensionManager.attach(ses)
+
+  // Berechtigungen: sinnvolle Defaults, sensible Dinge nur auf Nachfrage der Seite
+  const allowed = new Set([
+    'fullscreen',
+    'clipboard-sanitized-write',
+    'media',
+    'notifications',
+    'geolocation',
+    'pointerLock',
+    'window-management'
+  ])
+  ses.setPermissionRequestHandler((_wc, permission, callback) => callback(allowed.has(permission)))
+
+  return ses
+}
+
+export function getBrowsingSession(partition: string): Session {
+  const ses = session.fromPartition(partition)
+  partitions.set(ses, partition)
+  return configureBrowsingSession(ses, isIncognitoPartition(partition))
+}
+
+/** Inkognito-Session beim Schließen des Fensters restlos leeren. */
+export async function destroyIncognitoSession(partition: string): Promise<void> {
+  if (!isIncognitoPartition(partition)) return
+  const ses = session.fromPartition(partition)
+  await ses.clearStorageData().catch(() => undefined)
+  await ses.clearCache().catch(() => undefined)
+  await ses.clearAuthCache().catch(() => undefined)
+}
+
+/** Konfiguriert alle bekannten Profil-Sessions beim Start. */
+export function initSessions(): void {
+  for (const profile of settingsStore.get().profiles) getBrowsingSession(partitionForProfile(profile))
+  // Auch die Default-Session (UI, Updater, Filterlisten-Downloads) bekommt den Chrome-UA
+  applyChromeIdentity(session.defaultSession)
+}

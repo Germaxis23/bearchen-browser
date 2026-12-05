@@ -1,0 +1,62 @@
+@import 'tailwindcss';
+
+/* Design-Tokens (keine externen Fonts – System-Schriften) */
+@theme {
+  --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --color-surface-0: #0b0d11;
+  --color-surface-1: #12151b;
+  --color-surface-2: #1a1e26;
+  --color-surface-3: #242a35;
+  --color-surface-4: #2f3644;
+  --color-line: #2a303c;
+  --color-fg: #e6e8ec;
+  --color-fg-muted: #a3acbb;
+  --color-fg-subtle: #7d8697;
+  --color-accent: #f5a524;
+  --color-accent-strong: #ffb94a;
+  --color-danger: #f87171;
+  --color-ok: #4ade80;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
+}
+
+/* Fensterziehen über die Tab-Leiste */
+.drag {
+  -webkit-app-region: drag;
+}
+.no-drag {
+  -webkit-app-region: no-drag;
+}
+
+webview {
+  display: inline-flex;
+  border: 0;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--color-surface-4);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
