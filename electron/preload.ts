@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
-import { IPC, type BrowserAPI } from '@shared/types'
+import { IPC, WEB_IPC, type BrowserAPI } from '@shared/types'
 
 /**
  * Typisierte, minimale Brücke zur UI. Es werden ausschließlich einzelne Funktionen
@@ -137,6 +137,11 @@ const api: BrowserAPI = {
       remove: (id) => ipcRenderer.invoke(IPC.pdfSignatureRemove, id)
     }
   },
+  cameraBackgrounds: {
+    list: () => ipcRenderer.invoke(IPC.camBgList),
+    add: () => ipcRenderer.invoke(IPC.camBgAdd),
+    remove: (id) => ipcRenderer.invoke(IPC.camBgRemove, id)
+  },
   permissions: {
     respond: (id, allow, remember) => ipcRenderer.invoke(IPC.permRespond, id, allow, remember),
     list: () => ipcRenderer.invoke(IPC.permList),
@@ -152,3 +157,26 @@ const api: BrowserAPI = {
 }
 
 contextBridge.exposeInMainWorld('browser', api)
+// KI-Bildhelfer für die Kamera-Vorschau in den Einstellungen
+bridgeVision()
+
+/**
+ * Brücke zum KI-Bildhelfer (Kamera-Verbesserung): der Medien-Helfer in der Hauptwelt bittet per
+ * window.postMessage({ baerchenVision: 'want' }) um eine Verbindung, der Hauptprozess schickt einen
+ * MessagePort, der hier in die Hauptwelt weitergereicht wird (Ports passen nicht über die contextBridge).
+ * Absichtlich hier statt in einer gemeinsamen Datei: abgeschottete Preloads können keine geteilten Chunks laden.
+ */
+function bridgeVision(): void {
+  let last = 0
+  window.addEventListener('message', (ev) => {
+    if (ev.source !== window || (ev.data as { baerchenVision?: string })?.baerchenVision !== 'want') return
+    const now = Date.now()
+    if (now - last < 1000) return
+    last = now
+    ipcRenderer.send(WEB_IPC.visionWant)
+  })
+  ipcRenderer.on(WEB_IPC.visionPort, (e) => {
+    const port = e.ports[0]
+    if (port) window.postMessage({ baerchenVisionPort: true }, '*', [port])
+  })
+}

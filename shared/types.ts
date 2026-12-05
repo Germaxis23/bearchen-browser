@@ -86,6 +86,39 @@ export interface CameraFx {
   /** Haut weichzeichnen, 0 … 1 */
   soft: number
   filter: CameraFilter
+  /** KI: Gesicht und Person richtig belichten (auch bei Gegenlicht/Fenster im Rücken) */
+  faceLight: boolean
+  /** Nachtsicht & HDR: dunkle Bereiche aufhellen, helle zurückholen, 0 … 1 */
+  hdr: number
+  /** KI: Hintergrund weichzeichnen oder ersetzen */
+  background: CameraBackground
+  /** Stärke der Hintergrund-Unschärfe, 0 … 1 */
+  bgBlur: number
+  /** Ersatzfarbe '#rrggbb' */
+  bgColor: string
+  /** Eigenes Hintergrundbild (ID aus der Hintergrund-Sammlung) */
+  bgImage: string | null
+  /** KI: Bildausschnitt folgt dem Gesicht */
+  framing: boolean
+  /** Digitaler Zoom 1 … 2,5 */
+  zoom: number
+  /** Spiegeln (so sehen dich auch die anderen) */
+  mirror: boolean
+  /** Bild um 180° drehen (Kamera hängt kopfüber) */
+  flip: boolean
+  /** KI-Hochskalierung beim Zoomen/Framing (FSRCNN) */
+  superRes: boolean
+  /** Flimmern von Lampen/Neonlicht unterdrücken */
+  flicker: boolean
+}
+
+export type CameraBackground = 'none' | 'blur' | 'color' | 'image'
+
+/** Eigenes Hintergrundbild für die Kamera */
+export interface CameraBackgroundImage {
+  id: string
+  /** kleines Vorschaubild (data:-URL) */
+  thumb: string
 }
 
 export interface MediaStatus {
@@ -465,6 +498,13 @@ export interface BrowserAPI {
       remove(id: string): Promise<PdfSignature[]>
     }
   }
+  /** Eigene Hintergrundbilder für die Kamera */
+  cameraBackgrounds: {
+    list(): Promise<CameraBackgroundImage[]>
+    /** Bild wählen (Dialog) und übernehmen; null = abgebrochen */
+    add(): Promise<CameraBackgroundImage | null>
+    remove(id: string): Promise<CameraBackgroundImage[]>
+  }
   permissions: {
     /** Antwort auf „Darf diese Seite Kamera/Mikrofon nutzen?“ */
     respond(requestId: string, allow: boolean, remember: boolean): Promise<void>
@@ -509,7 +549,11 @@ export const DEFAULT_SETTINGS: Settings = {
   mediaFx: {
     audio: { enabled: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], boost: 100, voice: 0 },
     video: { enabled: false, brightness: 1, contrast: 1, saturation: 1, sharpen: 0 },
-    camera: { enabled: false, auto: true, brightness: 0, contrast: 1, saturation: 1, warmth: 0, sharpen: 0.3, denoise: 0.5, soft: 0, filter: 'none' }
+    camera: {
+      enabled: false, auto: true, brightness: 0, contrast: 1, saturation: 1, warmth: 0, sharpen: 0.3, denoise: 0.5, soft: 0, filter: 'none',
+      faceLight: true, hdr: 0.5, background: 'none', bgBlur: 0.6, bgColor: '#2b2f3a', bgImage: null,
+      framing: false, zoom: 1, mirror: false, flip: false, superRes: true, flicker: false
+    }
   },
   mailLinks: [{ name: 'Gmail', url: 'https://mail.google.com/mail/u/0/' }],
   mediaLinks: [
@@ -534,7 +578,10 @@ export const WEB_IPC = {
   pwFill: 'webpw:fill',
   otpField: 'webotp:field',
   otpFill: 'webotp:fill',
-  mediaInit: 'webmedia:init'
+  mediaInit: 'webmedia:init',
+  /** Seite möchte eine Verbindung zum KI-Bildhelfer (Antwort kommt als MessagePort) */
+  visionWant: 'vision:want',
+  visionPort: 'vision:port'
 } as const
 
 export const IPC = {
@@ -596,6 +643,9 @@ export const IPC = {
   pdfSignatures: 'pdf:signatures',
   pdfSignatureSave: 'pdf:signature-save',
   pdfSignatureRemove: 'pdf:signature-remove',
+  camBgList: 'cambg:list',
+  camBgAdd: 'cambg:add',
+  camBgRemove: 'cambg:remove',
   remoteList: 'remote:list',
   remoteSave: 'remote:save',
   remoteDelete: 'remote:delete',

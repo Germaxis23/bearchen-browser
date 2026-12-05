@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Ban, FileText, Files, HatGlasses, Moon, Repeat, Shield, Sparkles, type LucideIcon } from 'lucide-react'
+import { Ban, Focus, HatGlasses, Images, Moon, MoonStar, ScanFace, Shield, type LucideIcon } from 'lucide-react'
 import logo from '@/assets/logo.svg'
 
 /**
@@ -26,10 +26,10 @@ const FEATURES: Feature[] = [
 
 /** Neuerungen der aktuellen Version (bei jedem Release anpassen). */
 const WHATS_NEW: Feature[] = [
-  { icon: FileText, title: 'PDF-Werkzeug', text: 'Lesen, ausfüllen, unterschreiben, bearbeiten – PDF-Links öffnen sich direkt hier.' },
-  { icon: Files, title: 'Zusammenfügen & trennen', text: 'PDFs verbinden, Seiten extrahieren, drehen, sortieren und komprimieren.' },
-  { icon: Repeat, title: 'Rechtsklick aufs Video', text: 'Loop, A–B, Tempo, Standbild kopieren, Link mit Zeitstempel – auch auf YouTube.' },
-  { icon: Sparkles, title: 'Kamera-Verbesserung', text: 'Hellt dunkle Bilder auf, entrauscht und bringt Filter – in jedem Videoanruf.' }
+  { icon: MoonStar, title: 'Nachtsicht & HDR', text: 'Dunkle Kamerabilder werden hell und rauscharm, helle Fenster laufen nicht aus.' },
+  { icon: Images, title: 'KI-Hintergrund', text: 'Hintergrund weichzeichnen oder durch Farbe bzw. eigenes Bild ersetzen.' },
+  { icon: ScanFace, title: 'Gesichtslicht', text: 'Die KI findet dein Gesicht und belichtet es richtig – mit natürlichen Hauttönen.' },
+  { icon: Focus, title: 'Auto-Framing & Hochskalierung', text: 'Folgt dir im Bild; beim Zoomen schärft die KI nach. Alles lokal, nichts geht ins Netz.' }
 ]
 
 /** Aufsteigende Honig-Tropfen im Hintergrund (zufällig, aber pro Mount stabil). */

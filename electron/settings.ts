@@ -11,7 +11,9 @@ class SettingsStore extends JsonStore<Settings> {
     if (missing.length) this.patch({ filterLists: [...this.get().filterLists, ...missing] })
     // ältere Versionen kennen die Kamera-Verbesserung noch nicht
     const fx = this.get().mediaFx
-    if (fx && !fx.camera) this.patch({ mediaFx: { ...fx, camera: DEFAULT_SETTINGS.mediaFx.camera } })
+    // neue Kamera-Felder mit Standardwerten auffüllen
+    if (fx && (!fx.camera || Object.keys(DEFAULT_SETTINGS.mediaFx.camera).some((k) => !(k in fx.camera))))
+      this.patch({ mediaFx: { ...fx, camera: { ...DEFAULT_SETTINGS.mediaFx.camera, ...(fx.camera ?? {}) } } })
   }
 }
 

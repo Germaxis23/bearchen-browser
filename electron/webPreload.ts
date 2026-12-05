@@ -12,7 +12,9 @@ const WEB_IPC = {
   pwFill: 'webpw:fill',
   otpField: 'webotp:field',
   otpFill: 'webotp:fill',
-  mediaInit: 'webmedia:init'
+  mediaInit: 'webmedia:init',
+  visionWant: 'vision:want',
+  visionPort: 'vision:port'
 } as const satisfies typeof SharedWebIpc
 
 /**
@@ -177,7 +179,31 @@ window.addEventListener('DOMContentLoaded', () => {
 // Muss vor den Skripten der Seite laufen, damit AudioContext/getUserMedia rechtzeitig angepasst sind.
 try {
   const init = ipcRenderer.sendSync(WEB_IPC.mediaInit) as { prefs: DevicePrefs; fx: MediaFx } | null
-  if (init) contextBridge.executeInMainWorld({ func: installMediaHelper, args: [init] })
+  if (init) {
+    contextBridge.executeInMainWorld({ func: installMediaHelper, args: [init] })
+    bridgeVision()
+  }
 } catch {
   /* Seite ohne Hauptwelt-Zugriff (z. B. PDF-Ansicht) */
+}
+
+/**
+ * Brücke zum KI-Bildhelfer (Kamera-Verbesserung): der Medien-Helfer in der Hauptwelt bittet per
+ * window.postMessage({ baerchenVision: 'want' }) um eine Verbindung, der Hauptprozess schickt einen
+ * MessagePort, der hier in die Hauptwelt weitergereicht wird (Ports passen nicht über die contextBridge).
+ * Absichtlich hier statt in einer gemeinsamen Datei: abgeschottete Preloads können keine geteilten Chunks laden.
+ */
+function bridgeVision(): void {
+  let last = 0
+  window.addEventListener('message', (ev) => {
+    if (ev.source !== window || (ev.data as { baerchenVision?: string })?.baerchenVision !== 'want') return
+    const now = Date.now()
+    if (now - last < 1000) return
+    last = now
+    ipcRenderer.send(WEB_IPC.visionWant)
+  })
+  ipcRenderer.on(WEB_IPC.visionPort, (e) => {
+    const port = e.ports[0]
+    if (port) window.postMessage({ baerchenVisionPort: true }, '*', [port])
+  })
 }

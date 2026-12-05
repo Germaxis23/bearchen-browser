@@ -25,6 +25,7 @@ import { initMemoryGuard, watchPage } from './memory'
 import { shield } from './shield'
 import { initDownloads } from './downloads'
 import { initPdf, pdfInfo } from './pdf'
+import { initVision, stopVision } from './vision'
 import { initRemote } from './remote'
 import { initSitePermissions } from './sitePermissions'
 import { cleanMediaSettings, frameCommand, frameSnapshot, initMedia, onMediaSettingsChanged, registerMediaScheme } from './media'
@@ -405,6 +406,8 @@ function createWindow(opts: { incognito?: boolean; url?: string } = {}): Browser
   win.on('closed', () => {
     uiWindows.delete(win)
     if (lastFocused === win) lastFocused = null
+    // unsichtbaren KI-Helfer mit beenden, sonst bliebe das Programm offen
+    if (uiWindows.size === 0) stopVision()
     if (partition) {
       incognitoOf.delete(win.id)
       void destroyIncognitoSession(partition)
@@ -528,6 +531,7 @@ function registerIpc(): void {
     }
   })
   initPdf({ handle })
+  initVision(handle)
   initRemote(handle)
   initMedia(handle)
   initSitePermissions({ handle, sendToHost })
@@ -609,7 +613,7 @@ app.whenReady().then(async () => {
   initResourceMonitor()
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (uiWindows.size === 0) createWindow()
   })
 })
 

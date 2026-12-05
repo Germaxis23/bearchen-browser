@@ -3,11 +3,12 @@ import { createReadStream, existsSync, statSync } from 'node:fs'
 import { basename, extname } from 'node:path'
 import { Readable } from 'node:stream'
 import { randomBytes } from 'node:crypto'
-import { IPC, WEB_IPC, type CameraFilter, type DevicePrefs, type MediaCommand, type MediaFx, type MediaStatus, type Settings } from '@shared/types'
+import { IPC, WEB_IPC, type CameraBackground, type CameraFilter, type DevicePrefs, type MediaCommand, type MediaFx, type MediaStatus, type Settings } from '@shared/types'
 
 import { settingsStore } from './settings'
 
 const CAMERA_FILTERS: CameraFilter[] = ['none', 'warm', 'cool', 'vivid', 'bw', 'sepia', 'cinema', 'beauty']
+const CAMERA_BG: CameraBackground[] = ['none', 'blur', 'color', 'image']
 
 /**
  * Medien im Main-Process:
@@ -169,7 +170,19 @@ export function cleanMediaSettings(clean: Partial<Settings>): void {
         sharpen: n(f?.camera?.sharpen, 0, 1, 0.3),
         denoise: n(f?.camera?.denoise, 0, 1, 0.5),
         soft: n(f?.camera?.soft, 0, 1, 0),
-        filter: CAMERA_FILTERS.includes(f?.camera?.filter as CameraFilter) ? (f!.camera!.filter as CameraFilter) : 'none'
+        filter: CAMERA_FILTERS.includes(f?.camera?.filter as CameraFilter) ? (f!.camera!.filter as CameraFilter) : 'none',
+        faceLight: f?.camera?.faceLight !== false,
+        hdr: n(f?.camera?.hdr, 0, 1, 0.5),
+        background: CAMERA_BG.includes(f?.camera?.background as CameraBackground) ? (f!.camera!.background as CameraBackground) : 'none',
+        bgBlur: n(f?.camera?.bgBlur, 0, 1, 0.6),
+        bgColor: /^#[0-9a-f]{6}$/i.test(String(f?.camera?.bgColor)) ? String(f!.camera!.bgColor) : '#2b2f3a',
+        bgImage: /^[a-f0-9]{16}$/.test(String(f?.camera?.bgImage)) ? String(f!.camera!.bgImage) : null,
+        framing: !!f?.camera?.framing,
+        zoom: n(f?.camera?.zoom, 1, 2.5, 1),
+        mirror: !!f?.camera?.mirror,
+        flip: !!f?.camera?.flip,
+        superRes: f?.camera?.superRes !== false,
+        flicker: !!f?.camera?.flicker
       }
     }
   }
