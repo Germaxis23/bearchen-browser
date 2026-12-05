@@ -1,6 +1,6 @@
-import { app, BrowserWindow, clipboard, ipcMain, Menu, session, shell, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, session, shell, webContents, type IpcMainInvokeEvent, type WebContents } from 'electron'
 import { join } from 'node:path'
-import { IPC, type AiApp, type OpenTabRequest, type Settings, type Shortcut } from '@shared/types'
+import { IPC, type AiApp, type OpenTabRequest, type QuickLink, type Settings, type Shortcut } from '@shared/types'
 import { adBlocker } from './adblocker'
 import { darkMode } from './darkmode'
 import { extensionManager } from './extensions'
@@ -17,6 +17,13 @@ import {
   partitionOf
 } from './sessions'
 import { settingsStore } from './settings'
+import { getResourceReport, initResourceMonitor } from './resources'
+import { initPasswords } from './passwords'
+import { initOtp } from './otp'
+import { initMemoryGuard, watchPage } from './memory'
+import { shield } from './shield'
+import { initDownloads } from './downloads'
+import { initRemote } from './remote'
 import { checkForUpdates, getUpdateState, initUpdater, installUpdate, onUpdateState } from './updater'
 import { attachLoginIdentity, CHROME_USER_AGENT, sanitizeUserAgent } from './useragent'
 
@@ -203,6 +210,7 @@ app.on('web-contents-created', (_event, contents) => {
   attachContextMenu(contents)
   darkMode.attach(contents)
   attachLoginIdentity(contents)
+  watchPage(contents)
 
   // Popups / target=_blank: normale Links → neuer Tab, echte Popups (OAuth etc.) → Fenster
   contents.setWindowOpenHandler(({ url, disposition }) => {
@@ -283,6 +291,10 @@ function createWindow(opts: { incognito?: boolean; url?: string } = {}): Browser
 
   attachShortcuts(win.webContents)
   win.once('ready-to-show', () => win.show())
+  // Oberfläche abgestürzt (z. B. zu wenig RAM) → neu laden statt weißes Fenster
+  win.webContents.on('render-process-gone', (_e, d) => {
+    if (d.reason !== 'clean-exit' && !win.isDestroyed()) setTimeout(() => !win.isDestroyed() && win.reload(), 500)
+  })
   win.on('focus', () => (lastFocused = win))
   win.on('closed', () => {
     uiWindows.delete(win)
@@ -341,11 +353,55 @@ const SETTINGS_KEYS = new Set<keyof Settings>([
   'claudeExePath',
   'geminiExePath',
   'profiles',
-  'activeProfile'
+  'activeProfile',
+  'savePasswords',
+  'otpFromGmail',
+  'tabSleepMinutes',
+  'shieldEnabled',
+  'downloadScan',
+  'mailLinks',
+  'mediaLinks'
 ])
+
+/** Schnellzugriff-Listen säubern: nur http(s), Länge begrenzt. */
+function cleanLinks(v: unknown): QuickLink[] {
+  if (!Array.isArray(v)) return []
+  const out: QuickLink[] = []
+  for (const item of v.slice(0, 40)) {
+    const name = String((item as QuickLink)?.name ?? '').trim().slice(0, 80)
+    const raw = String((item as QuickLink)?.url ?? '').trim().slice(0, 600)
+    try {
+      const url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`)
+      if ((url.protocol === 'https:' || url.protocol === 'http:') && name) out.push({ name, url: url.href })
+    } catch {
+      /* ungültig → weglassen */
+    }
+  }
+  return out
+}
 
 function registerIpc(): void {
   handle(IPC.appInfo, () => ({ version: app.getVersion(), packaged: app.isPackaged }))
+  handle(IPC.appResources, () => getResourceReport())
+  initPasswords({ handle, sendToHost })
+  initOtp({ handle, sendToHost })
+  initMemoryGuard({ handle, broadcast, sendToHost })
+  shield.init({ sendToHost })
+  initDownloads({ handle, broadcast })
+  initRemote(handle)
+  handle(IPC.shieldStatus, () => shield.status())
+  handle(IPC.shieldAllow, (_w, id: number, url: string) => {
+    const wc = webContents.fromId(Number(id))
+    let target: URL
+    try {
+      target = new URL(String(url))
+    } catch {
+      return
+    }
+    if (!wc || !/^https?:$/.test(target.protocol)) return
+    shield.allow(target.hostname)
+    void wc.loadURL(target.href)
+  })
   handle(IPC.settingsGet, () => settingsStore.get())
   handle(IPC.settingsSet, (_win, patch: Partial<Settings>) => {
     const clean: Partial<Settings> = {}
@@ -355,6 +411,9 @@ function registerIpc(): void {
     if (clean.profiles) {
       clean.profiles = [...new Set(['main', ...clean.profiles.map((p) => p.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)).filter(Boolean)])]
     }
+    for (const k of ['mailLinks', 'mediaLinks'] as const) if (k in clean) clean[k] = cleanLinks(clean[k])
+    if ('tabSleepMinutes' in clean) clean.tabSleepMinutes = Math.min(1440, Math.max(0, Math.round(Number(clean.tabSleepMinutes) || 0)))
+    for (const k of ['savePasswords', 'otpFromGmail', 'shieldEnabled', 'downloadScan'] as const) if (k in clean) clean[k] = !!clean[k]
     if (clean.mapsProvider && clean.mapsProvider !== 'google' && clean.mapsProvider !== 'apple') delete clean.mapsProvider
     const next = settingsStore.patch(clean)
     if (clean.filterLists) void adBlocker.refresh(false)
@@ -421,6 +480,7 @@ app.whenReady().then(async () => {
   darkMode.setEnabled(settingsStore.get().webDarkMode)
   createWindow()
   initUpdater()
+  initResourceMonitor()
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

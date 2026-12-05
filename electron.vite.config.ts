@@ -12,7 +12,7 @@ export default defineConfig({
   },
   preload: {
     build: {
-      rollupOptions: { input: { index: resolve(__dirname, 'electron/preload.ts') } }
+      rollupOptions: { input: { index: resolve(__dirname, 'electron/preload.ts'), webview: resolve(__dirname, 'electron/webPreload.ts') } }
     },
     resolve: { alias: { '@shared': resolve(__dirname, 'shared') } }
   },

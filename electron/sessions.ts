@@ -1,7 +1,9 @@
+import { join } from 'node:path'
 import { session, type Session } from 'electron'
 import { randomBytes } from 'node:crypto'
 import { partitionForProfile } from '@shared/types'
 import { adBlocker } from './adblocker'
+import { attachDownloads } from './downloads'
 import { extensionManager } from './extensions'
 import { settingsStore } from './settings'
 import { applyChromeIdentity } from './useragent'
@@ -42,6 +44,9 @@ export function configureBrowsingSession(ses: Session, incognito = false): Sessi
 
   applyChromeIdentity(ses)
   adBlocker.attach(ses)
+  attachDownloads(ses)
+  // Passwort-/Einmalcode-Helfer in jeder Webseite (isolierte Welt, siehe webPreload.ts)
+  ses.registerPreloadScript({ type: 'frame', id: 'baerchen-web', filePath: join(__dirname, '../preload/webview.js') })
   if (!incognito) void extensionManager.attach(ses)
 
   // Berechtigungen: sinnvolle Defaults, sensible Dinge nur auf Nachfrage der Seite

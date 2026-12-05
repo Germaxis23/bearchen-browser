@@ -11,6 +11,7 @@ import {
   Moon,
   RotateCw,
   Search,
+  Server,
   Settings,
   Shield,
   ShieldOff,
@@ -19,10 +20,12 @@ import {
   TvMinimalPlay,
   X
 } from 'lucide-react'
-import type { AdblockStatus, AiApp, MapsProvider } from '@shared/types'
+import type { AdblockStatus, AiApp, MapsProvider, QuickLink } from '@shared/types'
 import type { Tab } from '@/types'
 import { displayUrl, hostOf } from '@/lib/url'
 import { MenuItem, Popover } from './Popover'
+import { DownloadsMenu } from './DownloadsMenu'
+import { HoverMenu } from './HoverMenu'
 
 interface Props {
   tab: Tab | undefined
@@ -40,7 +43,10 @@ interface Props {
   onMaps: () => void
   onMapsProvider: (p: MapsProvider) => void
   onLaunchAi: (app: AiApp, forceTab: boolean) => void
-  onOpenSettings: (section?: 'adblock') => void
+  onOpenSettings: (section?: 'adblock' | 'quicklinks') => void
+  onOpenRemote: () => void
+  mailLinks: QuickLink[]
+  mediaLinks: QuickLink[]
   onAdblockToggle: (enabled: boolean) => void
   onWhitelistToggle: (host: string) => void
 }
@@ -81,7 +87,14 @@ export const Toolbar = forwardRef<HTMLInputElement, Props>(function Toolbar(prop
   const [shieldMenu, setShieldMenu] = useState<{ x: number; y: number } | null>(null)
   const [aiMenu, setAiMenu] = useState<{ app: AiApp; x: number; y: number } | null>(null)
 
-  const currentUrl = tab?.kind === 'settings' ? 'bärchen://einstellungen' : displayUrl(tab?.url ?? '')
+  const currentUrl =
+    tab?.kind === 'settings'
+      ? 'bärchen://einstellungen'
+      : tab?.kind === 'remote'
+        ? 'bärchen://fernzugriff'
+        : tab?.remote
+          ? `${tab.kind}://${tab.remote.username ? `${tab.remote.username}@` : ''}${tab.remote.host}:${tab.remote.port}`
+          : displayUrl(tab?.url ?? '')
   useEffect(() => {
     if (!editing) setText(currentUrl)
   }, [currentUrl, editing])
@@ -181,12 +194,8 @@ export const Toolbar = forwardRef<HTMLInputElement, Props>(function Toolbar(prop
       <IconButton label="Google Suche" onClick={() => props.onOpenUrl('https://www.google.com')}>
         <Search className="size-4" />
       </IconButton>
-      <IconButton label="Gmail" onClick={() => props.onOpenUrl('https://mail.google.com')}>
-        <Mail className="size-4" />
-      </IconButton>
-      <IconButton label="YouTube" onClick={() => props.onOpenUrl('https://www.youtube.com')}>
-        <TvMinimalPlay className="size-4" />
-      </IconButton>
+      <HoverMenu label="Mail" icon={<Mail className="size-4" />} links={props.mailLinks} onOpen={props.onOpenUrl} onEdit={() => props.onOpenSettings('quicklinks')} />
+      <HoverMenu label="Medien & Streaming" icon={<TvMinimalPlay className="size-4" />} links={props.mediaLinks} onOpen={props.onOpenUrl} onEdit={() => props.onOpenSettings('quicklinks')} />
       <IconButton label="Google Drive" onClick={() => props.onOpenUrl('https://drive.google.com')}>
         <HardDrive className="size-4" />
       </IconButton>
@@ -241,6 +250,10 @@ export const Toolbar = forwardRef<HTMLInputElement, Props>(function Toolbar(prop
         </button>
       ))}
 
+      <IconButton label="Fernzugriff (SSH, Remote Desktop)" onClick={props.onOpenRemote}>
+        <Server className="size-4" />
+      </IconButton>
+      <DownloadsMenu />
       <IconButton label="Einstellungen" onClick={() => props.onOpenSettings()}>
         <Settings className="size-4" />
       </IconButton>

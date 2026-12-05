@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { AdblockStatus, FilterListStatus } from '@shared/types'
 import { FilterEngine, registrableDomain, type RequestType } from './filterEngine'
 import { settingsStore } from './settings'
+import { shield } from './shield'
 
 /**
  * Netzwerk-Werbeblocker (Main-Process).
@@ -208,6 +209,8 @@ class AdBlocker {
     this.sessions.add(ses)
 
     ses.webRequest.onBeforeRequest((details, callback) => {
+      // Schutzschild zuerst – gilt auch bei ausgeschaltetem Werbeblocker
+      if (shield.check(details)) return callback({ cancel: true })
       if (!settingsStore.get().adblockEnabled) return callback({})
       const type = RESOURCE_TYPE_MAP[details.resourceType] ?? 'other'
       if (type === 'main') return callback({})

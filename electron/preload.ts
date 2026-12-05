@@ -21,7 +21,8 @@ function incognitoPartition(): string | null {
 const api: BrowserAPI = {
   platform: process.platform,
   app: {
-    info: () => ipcRenderer.invoke(IPC.appInfo)
+    info: () => ipcRenderer.invoke(IPC.appInfo),
+    resources: () => ipcRenderer.invoke(IPC.appResources)
   },
   settings: {
     get: () => ipcRenderer.invoke(IPC.settingsGet),
@@ -54,6 +55,22 @@ const api: BrowserAPI = {
     install: () => ipcRenderer.invoke(IPC.updaterInstall),
     onState: (cb) => subscribe(IPC.updaterState, cb)
   },
+  passwords: {
+    list: () => ipcRenderer.invoke(IPC.pwList),
+    reveal: (id) => ipcRenderer.invoke(IPC.pwReveal, id),
+    remove: (id) => ipcRenderer.invoke(IPC.pwRemove, id),
+    removeNever: (site) => ipcRenderer.invoke(IPC.pwRemoveNever, site),
+    respond: (wcId, action) => ipcRenderer.invoke(IPC.pwRespond, wcId, action),
+    fill: (wcId, id) => ipcRenderer.invoke(IPC.pwFill, wcId, id)
+  },
+  otp: {
+    fill: (wcId) => ipcRenderer.invoke(IPC.otpFill, wcId),
+    dismiss: (wcId) => ipcRenderer.invoke(IPC.otpDismiss, wcId)
+  },
+  prompts: {
+    onShow: (cb) => subscribe(IPC.promptShow, cb),
+    onClear: (cb) => subscribe(IPC.promptClear, cb)
+  },
   pin: {
     hash: (pin) => ipcRenderer.invoke(IPC.pinHash, pin),
     verify: (pin, stored) => ipcRenderer.invoke(IPC.pinVerify, pin, stored)
@@ -65,7 +82,45 @@ const api: BrowserAPI = {
   },
   tabs: {
     onOpen: (cb) => subscribe(IPC.tabsOpen, cb),
-    onShortcut: (cb) => subscribe(IPC.tabsShortcut, cb)
+    onShortcut: (cb) => subscribe(IPC.tabsShortcut, cb),
+    onProblem: (cb) => subscribe(IPC.tabsProblem, cb),
+    recover: (id) => ipcRenderer.invoke(IPC.tabsRecover, id)
+  },
+  downloads: {
+    list: () => ipcRenderer.invoke(IPC.downloadsList),
+    onChanged: (cb) => subscribe(IPC.downloadsChanged, cb),
+    open: (id) => ipcRenderer.invoke(IPC.downloadsOpen, id),
+    show: (id) => ipcRenderer.invoke(IPC.downloadsShow, id),
+    cancel: (id) => ipcRenderer.invoke(IPC.downloadsCancel, id),
+    remove: (id) => ipcRenderer.invoke(IPC.downloadsDelete, id),
+    clear: () => ipcRenderer.invoke(IPC.downloadsClear)
+  },
+  archive: {
+    extract: (id) => ipcRenderer.invoke(IPC.archiveExtract, id),
+    pickExtract: () => ipcRenderer.invoke(IPC.archivePickExtract),
+    pickCreate: (mode, format) => ipcRenderer.invoke(IPC.archivePickCreate, mode, format)
+  },
+  remote: {
+    list: () => ipcRenderer.invoke(IPC.remoteList),
+    save: (c) => ipcRenderer.invoke(IPC.remoteSave, c),
+    remove: (id) => ipcRenderer.invoke(IPC.remoteDelete, id),
+    pickKey: () => ipcRenderer.invoke(IPC.remotePickKey),
+    rdp: (id) => ipcRenderer.invoke(IPC.remoteRdp, id),
+    vnc: (id) => ipcRenderer.invoke(IPC.vncOpen, id),
+    sshConnect: (id, cols, rows, secret) => ipcRenderer.invoke(IPC.sshConnect, id, cols, rows, secret),
+    sshInput: (sid, data) => ipcRenderer.send(IPC.sshInput, sid, data),
+    sshResize: (sid, cols, rows) => ipcRenderer.send(IPC.sshResize, sid, cols, rows),
+    sshHostKey: (sid, ok) => ipcRenderer.invoke(IPC.sshHostKey, sid, ok),
+    sshForgetHost: (id) => ipcRenderer.invoke(IPC.sshForgetHost, id),
+    sshClose: (sid) => ipcRenderer.invoke(IPC.sshClose, sid),
+    onSsh: (cb) => subscribe(IPC.sshEvent, cb)
+  },
+  shield: {
+    status: () => ipcRenderer.invoke(IPC.shieldStatus),
+    allow: (id, url) => ipcRenderer.invoke(IPC.shieldAllow, id, url)
+  },
+  memory: {
+    onPressure: (cb) => subscribe(IPC.memoryPressure, cb)
   }
 }
 

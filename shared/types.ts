@@ -28,6 +28,25 @@ export interface Settings {
   /** Profilnamen. "main" entspricht der Session "persist:main". */
   profiles: string[]
   activeProfile: string
+  /** Nach dem Anmelden anbieten, Zugangsdaten verschlüsselt zu speichern. */
+  savePasswords: boolean
+  /** Einmalcodes (z. B. Disney+-PIN) aus dem angemeldeten Gmail lesen und zum Einfügen anbieten. */
+  otpFromGmail: boolean
+  /** Hintergrund-Tabs nach so vielen Minuten schlafen legen (0 = nur bei RAM-Knappheit). */
+  tabSleepMinutes: number
+  /** Schutzschild: Schadsoftware-/Phishing-Seiten und Zugriffe aufs Heimnetz blockieren. */
+  shieldEnabled: boolean
+  /** Downloads prüfen (Zipbomben, getarnte Dateien, Windows Defender). */
+  downloadScan: boolean
+  /** Hover-Menü am Mail-Knopf: deine Postfächer */
+  mailLinks: QuickLink[]
+  /** Hover-Menü am Medien-Knopf: Streaming-Dienste */
+  mediaLinks: QuickLink[]
+}
+
+export interface QuickLink {
+  name: string
+  url: string
 }
 
 export interface ExtensionEntry {
@@ -109,11 +128,108 @@ export interface OpenTabRequest {
   partition?: string
 }
 
+export type MemoryPressure = 'normal' | 'moderate' | 'critical'
+
+/** Problem einer Seite: abgestürzt, Speicher voll, hängt – oder null = wieder ok. */
+export interface TabProblem {
+  webContentsId: number
+  kind: 'crashed' | 'oom' | 'hung' | 'malware' | 'phishing' | null
+  /** bei malware/phishing: die blockierte Adresse */
+  url?: string
+}
+
+export interface DownloadEntry {
+  id: string
+  url: string
+  filename: string
+  path: string
+  received: number
+  total: number
+  state: 'progress' | 'paused' | 'completed' | 'cancelled' | 'interrupted'
+  started: number
+  archive: boolean
+  /** Windows Defender hat die Datei entfernt */
+  removed?: boolean
+  check: { status: 'pending' | 'checking' | 'clean' | 'warn' | 'danger' | 'skipped'; notes: string[] }
+}
+
+export interface ActionResult {
+  ok: boolean
+  message: string
+}
+
+/** Gespeicherte Fernverbindung (ohne Passwort). */
+export interface RemoteConnection {
+  id: string
+  type: 'ssh' | 'rdp' | 'vnc' | 'web'
+  name: string
+  host: string
+  port: number
+  username: string
+  /** SSH: Pfad zum privaten Schlüssel */
+  keyPath?: string
+  /** web: Adresse der Web-Konsole (z. B. HP iLO) */
+  url?: string
+}
+
+export interface SshEvent {
+  sessionId: string
+  type: 'data' | 'status' | 'hostkey' | 'closed'
+  text: string
+}
+
+export interface ShieldStatus {
+  enabled: boolean
+  lists: { id: string; name: string; rules: number }[]
+  updated: number
+  blocked: number
+}
+
+/** Gespeicherter Login ohne Passwort (das gibt es nur einzeln über reveal()). */
+export interface PasswordEntryInfo {
+  id: string
+  site: string
+  host: string
+  username: string
+  updated: number
+}
+
+export interface PasswordList {
+  /** false, wenn Windows keine Verschlüsselung anbietet – dann wird nichts gespeichert. */
+  available: boolean
+  entries: PasswordEntryInfo[]
+  /** Seiten, für die nie gefragt werden soll. */
+  never: string[]
+}
+
+/** Hinweise, die der Browser über einer Webseite einblendet. */
+export type PagePrompt =
+  | { kind: 'save'; webContentsId: number; site: string; username: string; update: boolean }
+  | { kind: 'choose'; webContentsId: number; site: string; accounts: { id: string; username: string }[] }
+  | { kind: 'otp'; webContentsId: number; site: string; code: string; from: string; subject: string; senderMatches: boolean }
+
+/** Ein Messpunkt des Ressourcen-Verlaufs (Bytes). */
+export interface ResourceSample {
+  t: number
+  ram: number
+  disk: number
+}
+
+export interface ResourceReport {
+  now: number
+  ram: { total: number; byType: { label: string; bytes: number }[] }
+  disk: { total: number; parts: { label: string; bytes: number }[]; measuredAt: number; install: number }
+  history: ResourceSample[]
+  intervalMs: number
+}
+
 /** API, die der Preload als `window.browser` bereitstellt. */
 export interface BrowserAPI {
   platform: string
   app: {
     info(): Promise<{ version: string; packaged: boolean }>
+    /** Aktueller RAM-/Festplattenverbrauch und Verlauf der letzten 7 Stunden. */
+    resources(): Promise<ResourceReport>
   }
   settings: {
     get(): Promise<Settings>
@@ -146,6 +262,24 @@ export interface BrowserAPI {
     install(): Promise<void>
     onState(cb: (s: UpdateState) => void): () => void
   }
+  passwords: {
+    list(): Promise<PasswordList>
+    reveal(id: string): Promise<string>
+    remove(id: string): Promise<PasswordList>
+    removeNever(site: string): Promise<PasswordList>
+    /** Antwort auf die Frage „Passwort speichern?“ */
+    respond(webContentsId: number, action: 'save' | 'never' | 'dismiss'): Promise<void>
+    /** Gespeicherten Login in die Seite einfügen. */
+    fill(webContentsId: number, id: string): Promise<void>
+  }
+  otp: {
+    fill(webContentsId: number): Promise<void>
+    dismiss(webContentsId: number): Promise<void>
+  }
+  prompts: {
+    onShow(cb: (p: PagePrompt) => void): () => void
+    onClear(cb: (c: { webContentsId: number; kind: PagePrompt['kind'] }) => void): () => void
+  }
   pin: {
     hash(pin: string): Promise<string>
     verify(pin: string, stored: string): Promise<boolean>
@@ -161,6 +295,51 @@ export interface BrowserAPI {
   tabs: {
     onOpen(cb: (req: OpenTabRequest) => void): () => void
     onShortcut(cb: (s: Shortcut) => void): () => void
+    onProblem(cb: (p: TabProblem) => void): () => void
+    /** Abgestürzte/hängende Seite neu starten. */
+    recover(webContentsId: number): Promise<void>
+  }
+  downloads: {
+    list(): Promise<DownloadEntry[]>
+    onChanged(cb: (list: DownloadEntry[]) => void): () => void
+    /** Fehlermeldung oder null */
+    open(id: string): Promise<string | null>
+    show(id: string): Promise<void>
+    cancel(id: string): Promise<void>
+    /** Datei in den Papierkorb und aus der Liste */
+    remove(id: string): Promise<DownloadEntry[]>
+    clear(): Promise<DownloadEntry[]>
+  }
+  archive: {
+    extract(downloadId: string): Promise<ActionResult>
+    /** Archiv per Dialog wählen und entpacken (null = abgebrochen) */
+    pickExtract(): Promise<ActionResult | null>
+    pickCreate(mode: 'files' | 'folder', format: 'zip' | '7z'): Promise<ActionResult | null>
+  }
+  remote: {
+    list(): Promise<RemoteConnection[]>
+    save(c: Partial<RemoteConnection>): Promise<RemoteConnection[]>
+    remove(id: string): Promise<RemoteConnection[]>
+    pickKey(): Promise<string | null>
+    /** Windows-Remotedesktop (mstsc) starten */
+    rdp(id: string): Promise<void>
+    /** lokale Websocket-Brücke für noVNC */
+    vnc(id: string): Promise<{ url: string }>
+    sshConnect(id: string, cols: number, rows: number, secret: { password?: string; passphrase?: string }): Promise<string>
+    sshInput(sessionId: string, data: string): void
+    sshResize(sessionId: string, cols: number, rows: number): void
+    sshHostKey(sessionId: string, ok: boolean): Promise<void>
+    sshForgetHost(id: string): Promise<void>
+    sshClose(sessionId: string): Promise<void>
+    onSsh(cb: (e: SshEvent) => void): () => void
+  }
+  shield: {
+    status(): Promise<ShieldStatus>
+    /** Blockierte Seite trotzdem öffnen (gilt bis zum Neustart). */
+    allow(webContentsId: number, url: string): Promise<void>
+  }
+  memory: {
+    onPressure(cb: (level: MemoryPressure) => void): () => void
   }
 }
 
@@ -182,12 +361,36 @@ export const DEFAULT_SETTINGS: Settings = {
   claudeExePath: '',
   geminiExePath: '',
   profiles: ['main'],
-  activeProfile: 'main'
+  activeProfile: 'main',
+  savePasswords: true,
+  otpFromGmail: true,
+  tabSleepMinutes: 30,
+  shieldEnabled: true,
+  downloadScan: true,
+  mailLinks: [{ name: 'Gmail', url: 'https://mail.google.com/mail/u/0/' }],
+  mediaLinks: [
+    { name: 'YouTube', url: 'https://www.youtube.com' },
+    { name: 'Twitch', url: 'https://www.twitch.tv' },
+    { name: 'Disney+', url: 'https://www.disneyplus.com' },
+    { name: 'Netflix', url: 'https://www.netflix.com' },
+    { name: 'Paramount+', url: 'https://www.paramountplus.com' },
+    { name: 'Prime Video', url: 'https://www.primevideo.com' }
+  ]
 }
 
 export function partitionForProfile(profile: string): string {
   return `persist:${profile === 'main' ? 'main' : `profile-${profile}`}`
 }
+
+/** Kanäle zwischen Webseiten-Preload (electron/webPreload.ts) und Main-Process. */
+export const WEB_IPC = {
+  pwUsername: 'webpw:username',
+  pwSubmit: 'webpw:submit',
+  pwFillRequest: 'webpw:fill-request',
+  pwFill: 'webpw:fill',
+  otpField: 'webotp:field',
+  otpFill: 'webotp:fill'
+} as const
 
 export const IPC = {
   settingsGet: 'settings:get',
@@ -216,6 +419,45 @@ export const IPC = {
   windowTitleBar: 'window:title-bar',
   windowOpen: 'window:open',
   appInfo: 'app:info',
+  appResources: 'app:resources',
+  pwList: 'pw:list',
+  pwReveal: 'pw:reveal',
+  pwRemove: 'pw:remove',
+  pwRemoveNever: 'pw:remove-never',
+  pwRespond: 'pw:respond',
+  pwFill: 'pw:fill',
+  otpFill: 'otp:fill',
+  otpDismiss: 'otp:dismiss',
+  promptShow: 'prompt:show',
+  memoryPressure: 'memory:pressure',
+  tabsProblem: 'tabs:problem',
+  tabsRecover: 'tabs:recover',
+  shieldStatus: 'shield:status',
+  remoteList: 'remote:list',
+  remoteSave: 'remote:save',
+  remoteDelete: 'remote:delete',
+  remotePickKey: 'remote:pick-key',
+  remoteRdp: 'remote:rdp',
+  vncOpen: 'remote:vnc',
+  sshConnect: 'ssh:connect',
+  sshInput: 'ssh:input',
+  sshResize: 'ssh:resize',
+  sshHostKey: 'ssh:hostkey',
+  sshForgetHost: 'ssh:forget-host',
+  sshClose: 'ssh:close',
+  sshEvent: 'ssh:event',
+  downloadsList: 'downloads:list',
+  downloadsChanged: 'downloads:changed',
+  downloadsOpen: 'downloads:open',
+  downloadsShow: 'downloads:show',
+  downloadsCancel: 'downloads:cancel',
+  downloadsDelete: 'downloads:delete',
+  downloadsClear: 'downloads:clear',
+  archiveExtract: 'archive:extract',
+  archivePickExtract: 'archive:pick-extract',
+  archivePickCreate: 'archive:pick-create',
+  shieldAllow: 'shield:allow',
+  promptClear: 'prompt:clear',
   tabsOpen: 'tabs:open',
   tabsShortcut: 'tabs:shortcut'
 } as const

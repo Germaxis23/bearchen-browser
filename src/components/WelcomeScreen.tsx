@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Ban, HatGlasses, Moon, Palette, Shield, Sparkles, type LucideIcon } from 'lucide-react'
+import { Archive, Ban, Cpu, HatGlasses, KeyRound, Moon, Server, Shield, TvMinimalPlay, type LucideIcon } from 'lucide-react'
 import logo from '@/assets/logo.svg'
 
 /**
@@ -26,10 +26,12 @@ const FEATURES: Feature[] = [
 
 /** Neuerungen der aktuellen Version (bei jedem Release anpassen). */
 const WHATS_NEW: Feature[] = [
-  { icon: Sparkles, title: 'Neues Bärchen-Design', text: 'Eigenes Logo, schöner Installer und dieser Willkommens-Bildschirm.' },
-  { icon: Moon, title: 'Dark Mode für alle Seiten', text: 'Auch Seiten ohne eigenes Dark-Design werden dunkel.' },
-  { icon: HatGlasses, title: 'Inkognito-Fenster', text: 'Shift + Klick auf „+“ oder Strg+Shift+N.' },
-  { icon: Palette, title: 'Themes mit KI', text: 'Einstellungen → Design & Themes: eigenes Farbschema per KI.' }
+  { icon: KeyRound, title: 'Passwörter & Gmail-Codes', text: 'Logins verschlüsselt merken, Einmalcodes aus Gmail mit einem Klick einfügen.' },
+  { icon: Shield, title: 'Schutzschild & Download-Prüfung', text: 'Blockiert Schadseiten, prüft Downloads mit Defender und auf Zipbomben.' },
+  { icon: Server, title: 'Fernzugriff', text: 'SSH-Konsole, VNC und Remote Desktop für deine Server – direkt im Tab.' },
+  { icon: TvMinimalPlay, title: 'Mail & Medien-Menüs', text: 'Über Mail-/Medien-Knopf fahren: Postfächer und Streaming-Dienste wählen.' },
+  { icon: Archive, title: 'Archiv-Werkzeug', text: 'Entpackt zip, 7z und rar, packt zip und 7z – im Download-Menü.' },
+  { icon: Cpu, title: 'Speicher sparen', text: 'Hintergrund-Tabs schlafen, RAM- und Festplattenverlauf unter Info.' }
 ]
 
 /** Aufsteigende Honig-Tropfen im Hintergrund (zufällig, aber pro Mount stabil). */

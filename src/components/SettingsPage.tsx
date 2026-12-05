@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
-import { Bot, Download, FolderPlus, Info, Palette, Puzzle, RefreshCw, Settings, Shield, Trash2, X } from 'lucide-react'
+import { Bot, Download, KeyRound, ShieldCheck, TvMinimalPlay, FolderPlus, Info, Palette, Puzzle, RefreshCw, Settings, Shield, Trash2, X } from 'lucide-react'
 import type { AdblockStatus, AiApp, AiAppStatus, ExtensionEntry, Settings as SettingsT, UpdateState } from '@shared/types'
 import type { SettingsSection } from '@/types'
 import { ThemesSection } from './ThemesSection'
+import { InfoSection } from './InfoSection'
+import { PasswordsSection } from './PasswordsSection'
+import { SecuritySection } from './SecuritySection'
+import { QuickLinksSection } from './QuickLinksSection'
 
 interface Props {
   settings: SettingsT
@@ -17,11 +21,15 @@ interface Props {
 
 const SECTIONS: { id: SettingsSection; label: string; icon: typeof Settings }[] = [
   { id: 'general', label: 'Allgemein', icon: Settings },
+  { id: 'quicklinks', label: 'Mail & Medien', icon: TvMinimalPlay },
   { id: 'themes', label: 'Design & Themes', icon: Palette },
   { id: 'adblock', label: 'Werbeblocker', icon: Shield },
+  { id: 'security', label: 'Sicherheit', icon: ShieldCheck },
   { id: 'extensions', label: 'Erweiterungen', icon: Puzzle },
   { id: 'ai', label: 'KI-Apps', icon: Bot },
-  { id: 'updates', label: 'Updates', icon: Download }
+  { id: 'passwords', label: 'Passwörter', icon: KeyRound },
+  { id: 'updates', label: 'Updates', icon: Download },
+  { id: 'info', label: 'Info', icon: Info }
 ]
 
 function Card({ title, children, actions }: { title: string; children: ReactNode; actions?: ReactNode }) {
@@ -408,11 +416,15 @@ export function SettingsPage(props: Props) {
       <main className="min-w-0 flex-1 overflow-y-auto p-6 md:p-8">
         <div className="mx-auto max-w-3xl space-y-5">
           {props.section === 'general' && <GeneralSection settings={props.settings} onChange={props.onChange} onOpenInProfile={props.onOpenInProfile} />}
+          {props.section === 'quicklinks' && <QuickLinksSection settings={props.settings} onChange={props.onChange} />}
           {props.section === 'themes' && <ThemesSection onOpenUrl={props.onOpenUrl} />}
           {props.section === 'adblock' && <AdblockSection settings={props.settings} adblock={props.adblock} onChange={props.onChange} />}
+          {props.section === 'security' && <SecuritySection settings={props.settings} onChange={props.onChange} />}
           {props.section === 'extensions' && <ExtensionsSection />}
           {props.section === 'ai' && <AiSection settings={props.settings} onChange={props.onChange} />}
           {props.section === 'updates' && <UpdatesSection update={props.update} />}
+          {props.section === 'passwords' && <PasswordsSection settings={props.settings} onChange={props.onChange} />}
+          {props.section === 'info' && <InfoSection settings={props.settings} onChange={props.onChange} />}
         </div>
       </main>
     </div>

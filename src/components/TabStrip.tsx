@@ -1,4 +1,4 @@
-import { Globe, HatGlasses, LoaderCircle, Plus, Settings, Volume2, VolumeX, X } from 'lucide-react'
+import { Globe, HatGlasses, LoaderCircle, Monitor, Moon, Plus, Server, SquareTerminal, Settings, Volume2, VolumeX, X } from 'lucide-react'
 import type { Tab } from '@/types'
 import logo from '@/assets/logo.svg'
 
@@ -15,6 +15,10 @@ interface Props {
 
 function TabIcon({ tab }: { tab: Tab }) {
   if (tab.kind === 'settings') return <Settings className="size-4 shrink-0 text-accent" aria-hidden />
+  if (tab.kind === 'remote') return <Server className="size-4 shrink-0 text-accent" aria-hidden />
+  if (tab.kind === 'ssh') return <SquareTerminal className="size-4 shrink-0 text-accent" aria-hidden />
+  if (tab.kind === 'vnc') return <Monitor className="size-4 shrink-0 text-accent" aria-hidden />
+  if (tab.sleeping && !tab.favicon) return <Moon className="size-4 shrink-0 text-fg-subtle" aria-hidden />
   if (tab.loading) return <LoaderCircle className="size-4 shrink-0 animate-spin text-fg-muted motion-reduce:animate-none" aria-hidden />
   if (tab.favicon) return <img src={tab.favicon} alt="" className="size-4 shrink-0 rounded-sm" draggable={false} />
   return <Globe className="size-4 shrink-0 text-fg-subtle" aria-hidden />
@@ -45,7 +49,7 @@ export function TabStrip({ tabs, activeId, onSelect, onClose, onNew, onToggleMut
               role="tab"
               aria-selected={active}
               tabIndex={0}
-              title={tab.title || tab.url}
+              title={tab.sleeping ? `${tab.title || tab.url} – schläft (spart Arbeitsspeicher)` : tab.title || tab.url}
               onMouseDown={(e) => {
                 if (e.button === 1) {
                   e.preventDefault()
@@ -58,7 +62,7 @@ export function TabStrip({ tabs, activeId, onSelect, onClose, onNew, onToggleMut
               }`}
             >
               <TabIcon tab={tab} />
-              <span className="min-w-0 flex-1 truncate">{tab.title || 'Neuer Tab'}</span>
+              <span className={`min-w-0 flex-1 truncate ${tab.sleeping ? 'opacity-55' : ''}`}>{tab.title || 'Neuer Tab'}</span>
               {(tab.audible || tab.muted) && (
                 <button
                   type="button"

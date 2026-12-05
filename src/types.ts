@@ -1,4 +1,6 @@
-export type TabKind = 'web' | 'settings'
+import type { RemoteConnection } from '@shared/types'
+
+export type TabKind = 'web' | 'settings' | 'remote' | 'ssh' | 'vnc'
 
 export interface Tab {
   id: string
@@ -16,6 +18,14 @@ export interface Tab {
   canGoForward: boolean
   webContentsId?: number
   blocked: number
+  /** Tab schläft: Webseite entladen, um Arbeitsspeicher zu sparen; lädt beim Anklicken neu. */
+  sleeping?: boolean
+  /** Seite abgestürzt / hängt */
+  problem?: 'crashed' | 'oom' | 'hung' | 'malware' | 'phishing'
+  /** blockierte Adresse (Schutzschild) */
+  problemUrl?: string
+  /** ssh/vnc: die Verbindung dieses Tabs */
+  remote?: RemoteConnection
 }
 
-export type SettingsSection = 'general' | 'themes' | 'adblock' | 'extensions' | 'ai' | 'updates'
+export type SettingsSection = 'general' | 'quicklinks' | 'themes' | 'adblock' | 'security' | 'extensions' | 'ai' | 'passwords' | 'updates' | 'info'
