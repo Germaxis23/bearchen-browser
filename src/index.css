@@ -60,3 +60,58 @@ webview {
   border: 2px solid transparent;
   background-clip: padding-box;
 }
+
+/* ------------------------------------------------------------------ Willkommens-Animationen */
+@keyframes bear-pop {
+  0% { transform: scale(0.2) rotate(-18deg); opacity: 0; }
+  55% { transform: scale(1.12) rotate(6deg); opacity: 1; }
+  75% { transform: scale(0.95) rotate(-3deg); }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
+}
+@keyframes bear-bob {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-8px) rotate(-3deg); }
+}
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes glow-pulse {
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50% { opacity: 0.85; transform: scale(1.12); }
+}
+@keyframes honey-float {
+  0% { transform: translateY(0) scale(1); opacity: 0; }
+  12% { opacity: 0.9; }
+  100% { transform: translateY(-105vh) scale(0.5); opacity: 0; }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes fade-out {
+  to { opacity: 0; transform: scale(1.03); }
+}
+
+.anim-bear { animation: bear-pop 0.9s cubic-bezier(0.34, 1.56, 0.64, 1) both, bear-bob 3.2s ease-in-out 1.1s infinite; }
+.anim-rise { animation: rise-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.anim-glow { animation: glow-pulse 3.5s ease-in-out infinite; }
+.anim-honey { animation: honey-float linear infinite; }
+.anim-shimmer {
+  background: linear-gradient(90deg, var(--color-fg) 0%, var(--color-accent-strong) 25%, var(--color-fg) 50%, var(--color-fg) 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 4s linear 1s infinite;
+}
+.anim-leave { animation: fade-out 0.35s ease-in forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-bear, .anim-rise, .anim-glow, .anim-honey, .anim-shimmer, .anim-leave {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .anim-honey { display: none; }
+}

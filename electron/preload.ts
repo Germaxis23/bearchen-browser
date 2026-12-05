@@ -20,6 +20,9 @@ function incognitoPartition(): string | null {
 
 const api: BrowserAPI = {
   platform: process.platform,
+  app: {
+    info: () => ipcRenderer.invoke(IPC.appInfo)
+  },
   settings: {
     get: () => ipcRenderer.invoke(IPC.settingsGet),
     set: (patch) => ipcRenderer.invoke(IPC.settingsSet, patch),

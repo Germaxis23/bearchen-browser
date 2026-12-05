@@ -345,6 +345,7 @@ const SETTINGS_KEYS = new Set<keyof Settings>([
 ])
 
 function registerIpc(): void {
+  handle(IPC.appInfo, () => ({ version: app.getVersion(), packaged: app.isPackaged }))
   handle(IPC.settingsGet, () => settingsStore.get())
   handle(IPC.settingsSet, (_win, patch: Partial<Settings>) => {
     const clean: Partial<Settings> = {}

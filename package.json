@@ -1,7 +1,7 @@
 {
   "name": "bearchen-browser",
   "productName": "Bärchen Browser",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Schneller, privater Desktop-Browser auf Basis von Electron",
   "author": "Germaxis23",
   "license": "UNLICENSED",
@@ -19,7 +19,8 @@
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "dist:win": "npm run build && electron-builder --win --publish never",
-    "release": "npm run build && electron-builder --win --publish always"
+    "release": "npm run build && electron-builder --win --publish always",
+    "assets": "node scripts/build-assets.mjs"
   },
   "dependencies": {
     "electron-updater": "^6.8.11",
@@ -36,6 +37,7 @@
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
+    "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"
@@ -60,16 +62,31 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "icon": "build/icon.ico",
+      "legalTrademarks": "Bärchen Browser"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "installerSidebar": "build/installerSidebar.bmp",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "installerHeader": "build/installerHeader.bmp",
+      "installerLanguages": [
+        "de_DE"
+      ],
+      "language": "1031",
+      "multiLanguageInstaller": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Bärchen Browser",
-      "deleteAppDataOnUninstall": false
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "uninstallDisplayName": "Bärchen Browser"
     },
     "publish": [
       {

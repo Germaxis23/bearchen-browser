@@ -1,5 +1,6 @@
-import { AppWindow, Globe, HatGlasses, LoaderCircle, Plus, Settings, Volume2, VolumeX, X } from 'lucide-react'
+import { Globe, HatGlasses, LoaderCircle, Plus, Settings, Volume2, VolumeX, X } from 'lucide-react'
 import type { Tab } from '@/types'
+import logo from '@/assets/logo.svg'
 
 interface Props {
   tabs: Tab[]
@@ -33,9 +34,7 @@ export function TabStrip({ tabs, activeId, onSelect, onClose, onNew, onToggleMut
           Inkognito
         </div>
       ) : (
-        <div className="mb-2 mr-1 grid size-6 shrink-0 place-items-center rounded-md bg-accent text-xs font-black text-surface-0" aria-hidden>
-          B
-        </div>
+        <img src={logo} alt="" className="mb-2 mr-1 size-6 shrink-0" draggable={false} aria-hidden />
       )}
       <div className="flex min-w-0 shrink items-end gap-1 overflow-hidden">
         {tabs.map((tab) => {
@@ -86,26 +85,17 @@ export function TabStrip({ tabs, activeId, onSelect, onClose, onNew, onToggleMut
           )
         })}
       </div>
-      {/* Neues Fenster – Shift+Klick öffnet ein Inkognito-Fenster */}
+      {/* Neuer Tab mit der Startseite – Shift+Klick öffnet ein Inkognito-Fenster */}
       <button
         type="button"
-        onClick={(e) => onNewWindow(e.shiftKey)}
+        onClick={(e) => (e.shiftKey ? onNewWindow(true) : onNew())}
         className="no-drag mb-1 grid size-8 shrink-0 place-items-center rounded-lg text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        aria-label="Neues Fenster (Shift+Klick: Inkognito-Fenster)"
-        title="Neues Fenster (Strg+N) · Shift+Klick: Inkognito-Fenster (Strg+Shift+N)"
-      >
-        <AppWindow className="size-4" />
-      </button>
-      <div className="flex-1" />
-      <button
-        type="button"
-        onClick={onNew}
-        className="no-drag mb-1 grid size-8 shrink-0 place-items-center rounded-lg text-fg-muted hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        aria-label="Neuer Tab"
-        title="Neuer Tab (Strg+T)"
+        aria-label="Neuer Tab (Shift+Klick: Inkognito-Fenster)"
+        title="Neuer Tab (Strg+T) · Shift+Klick: Inkognito-Fenster (Strg+Shift+N)"
       >
         <Plus className="size-4" />
       </button>
+      <div className="flex-1" />
     </div>
   )
 }

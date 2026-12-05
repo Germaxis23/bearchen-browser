@@ -15,6 +15,7 @@ import { TabStrip } from '@/components/TabStrip'
 import { Toolbar } from '@/components/Toolbar'
 import { UpdateBanner } from '@/components/UpdateBanner'
 import { WebViewPane } from '@/components/WebViewPane'
+import { WelcomeScreen } from '@/components/WelcomeScreen'
 import { mapsHomeUrl, resolveInput } from '@/lib/url'
 import type { SettingsSection, Tab } from '@/types'
 
@@ -262,6 +263,7 @@ export default function App() {
         onWhitelistToggle={(host) => void api.adblock.toggleWhitelist(host)}
       />
       <UpdateBanner state={update} />
+      <WelcomeScreen />
       <div className="relative min-h-0 flex-1 bg-surface-0">
         {tabs
           .filter((t) => t.kind === 'web')

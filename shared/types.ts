@@ -112,6 +112,9 @@ export interface OpenTabRequest {
 /** API, die der Preload als `window.browser` bereitstellt. */
 export interface BrowserAPI {
   platform: string
+  app: {
+    info(): Promise<{ version: string; packaged: boolean }>
+  }
   settings: {
     get(): Promise<Settings>
     set(patch: Partial<Settings>): Promise<Settings>
@@ -212,6 +215,7 @@ export const IPC = {
   pinVerify: 'pin:verify',
   windowTitleBar: 'window:title-bar',
   windowOpen: 'window:open',
+  appInfo: 'app:info',
   tabsOpen: 'tabs:open',
   tabsShortcut: 'tabs:shortcut'
 } as const
