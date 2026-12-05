@@ -1,6 +1,6 @@
-import type { RemoteConnection } from '@shared/types'
+import type { PdfFile, RemoteConnection } from '@shared/types'
 
-export type TabKind = 'web' | 'settings' | 'remote' | 'ssh' | 'vnc' | 'player'
+export type TabKind = 'web' | 'settings' | 'remote' | 'ssh' | 'vnc' | 'player' | 'pdf'
 
 export interface Tab {
   id: string
@@ -26,6 +26,10 @@ export interface Tab {
   problemUrl?: string
   /** ssh/vnc: die Verbindung dieses Tabs */
   remote?: RemoteConnection
+  /** pdf: geöffnete Datei (null = leeres PDF-Werkzeug) */
+  pdf?: PdfFile | null
+  /** pdf: ungespeicherte Änderungen */
+  dirty?: boolean
 }
 
 export type SettingsSection = 'general' | 'quicklinks' | 'devices' | 'themes' | 'adblock' | 'security' | 'extensions' | 'ai' | 'passwords' | 'updates' | 'info'

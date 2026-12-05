@@ -9,6 +9,9 @@ class SettingsStore extends JsonStore<Settings> {
     const known = new Set(this.get().filterLists.map((l) => l.id))
     const missing = DEFAULT_FILTER_LISTS.filter((l) => !known.has(l.id))
     if (missing.length) this.patch({ filterLists: [...this.get().filterLists, ...missing] })
+    // ältere Versionen kennen die Kamera-Verbesserung noch nicht
+    const fx = this.get().mediaFx
+    if (fx && !fx.camera) this.patch({ mediaFx: { ...fx, camera: DEFAULT_SETTINGS.mediaFx.camera } })
   }
 }
 

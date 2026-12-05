@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { AudioLines, Ban, Camera, Clapperboard, HatGlasses, Headphones, Moon, Repeat, Shield, type LucideIcon } from 'lucide-react'
+import { Ban, FileText, Files, HatGlasses, Moon, Repeat, Shield, Sparkles, type LucideIcon } from 'lucide-react'
 import logo from '@/assets/logo.svg'
 
 /**
@@ -26,11 +26,10 @@ const FEATURES: Feature[] = [
 
 /** Neuerungen der aktuellen Version (bei jedem Release anpassen). */
 const WHATS_NEW: Feature[] = [
-  { icon: Headphones, title: 'Audio & Kamera wählen', text: 'Headset, Mikrofon und Kamera auswählen – Standard folgt Windows.' },
-  { icon: AudioLines, title: 'Klang & Bild verbessern', text: '10-Band-EQ, Lautstärke-Boost, Stimmen-Booster, Bildschärfe – Wellen-Knopf.' },
-  { icon: Repeat, title: 'Loop & Tempo', text: 'Endlos- und A–B-Loop, Tempo 0,5–3×, Bild-in-Bild für jedes Video.' },
-  { icon: Clapperboard, title: 'Medienplayer', text: 'Eigene Videos und Musik abspielen – MP4, MKV, MP3, FLAC und mehr.' },
-  { icon: Camera, title: 'Kamera nur mit Erlaubnis', text: 'Webseiten müssen fragen, bevor sie Kamera oder Mikrofon nutzen.' }
+  { icon: FileText, title: 'PDF-Werkzeug', text: 'Lesen, ausfüllen, unterschreiben, bearbeiten – PDF-Links öffnen sich direkt hier.' },
+  { icon: Files, title: 'Zusammenfügen & trennen', text: 'PDFs verbinden, Seiten extrahieren, drehen, sortieren und komprimieren.' },
+  { icon: Repeat, title: 'Rechtsklick aufs Video', text: 'Loop, A–B, Tempo, Standbild kopieren, Link mit Zeitstempel – auch auf YouTube.' },
+  { icon: Sparkles, title: 'Kamera-Verbesserung', text: 'Hellt dunkle Bilder auf, entrauscht und bringt Filter – in jedem Videoanruf.' }
 ]
 
 /** Aufsteigende Honig-Tropfen im Hintergrund (zufällig, aber pro Mount stabil). */

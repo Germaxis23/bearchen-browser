@@ -122,6 +122,21 @@ const api: BrowserAPI = {
     pathFor: (file) => webUtils.getPathForFile(file),
     openExternal: (path) => ipcRenderer.invoke(IPC.mediaOpenExternal, path)
   },
+  pdf: {
+    pick: (multi) => ipcRenderer.invoke(IPC.pdfPick, !!multi),
+    read: (path) => ipcRenderer.invoke(IPC.pdfRead, path),
+    save: (bytes, suggestedName, path, saveAs) => ipcRenderer.invoke(IPC.pdfSave, bytes, suggestedName, path, !!saveAs),
+    saveMany: (files) => ipcRenderer.invoke(IPC.pdfSaveMany, files),
+    pickImages: (multi) => ipcRenderer.invoke(IPC.pdfPickImages, !!multi),
+    asset: (kind, filename) => ipcRenderer.invoke(IPC.pdfAsset, kind, filename),
+    info: (path) => ipcRenderer.invoke(IPC.pdfInfo, path),
+    onOpen: (cb) => subscribe(IPC.pdfOpen, cb),
+    signatures: {
+      list: () => ipcRenderer.invoke(IPC.pdfSignatures),
+      save: (name, dataUrl) => ipcRenderer.invoke(IPC.pdfSignatureSave, name, dataUrl),
+      remove: (id) => ipcRenderer.invoke(IPC.pdfSignatureRemove, id)
+    }
+  },
   permissions: {
     respond: (id, allow, remember) => ipcRenderer.invoke(IPC.permRespond, id, allow, remember),
     list: () => ipcRenderer.invoke(IPC.permList),

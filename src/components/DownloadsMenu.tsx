@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Archive, Clapperboard, ArrowDownToLine, CircleCheck, FileArchive, FolderOpen, LoaderCircle, PackageOpen, ShieldAlert, ShieldCheck, Trash2, TriangleAlert, X } from 'lucide-react'
+import { Archive, Clapperboard, FileText, ArrowDownToLine, CircleCheck, FileArchive, FolderOpen, LoaderCircle, PackageOpen, ShieldAlert, ShieldCheck, Trash2, TriangleAlert, X } from 'lucide-react'
 import type { ActionResult, DownloadEntry } from '@shared/types'
 import { Popover } from './Popover'
 
@@ -165,6 +165,19 @@ export function DownloadsMenu() {
                           }}
                         >
                           <Clapperboard className="size-3.5" /> Im Player
+                        </button>
+                      )}
+                      {/\.pdf$/i.test(d.filename) && (
+                        <button
+                          type="button"
+                          className={small}
+                          disabled={blocked}
+                          onClick={() => {
+                            setPos(null)
+                            window.dispatchEvent(new CustomEvent('baerchen:pdf', { detail: d.path }))
+                          }}
+                        >
+                          <FileText className="size-3.5" /> Im PDF-Werkzeug
                         </button>
                       )}
                       {d.archive && (

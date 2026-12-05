@@ -64,6 +64,28 @@ export interface DevicePrefs {
 export interface MediaFx {
   audio: { enabled: boolean; eq: number[]; boost: number; voice: number }
   video: { enabled: boolean; brightness: number; contrast: number; saturation: number; sharpen: number }
+  camera: CameraFx
+}
+
+export type CameraFilter = 'none' | 'warm' | 'cool' | 'vivid' | 'bw' | 'sepia' | 'cinema' | 'beauty'
+
+/** Live-Verbesserung der eigenen Kamera (gilt für Webseiten und die Vorschau) */
+export interface CameraFx {
+  enabled: boolean
+  /** Automatik: Belichtung, Schatten und Weißabgleich passen sich laufend ans Bild an */
+  auto: boolean
+  /** -1 … 1 (0 = unverändert) */
+  brightness: number
+  contrast: number
+  saturation: number
+  /** -1 (kühl) … 1 (warm) */
+  warmth: number
+  sharpen: number
+  /** Bildrauschen bei wenig Licht glätten, 0 … 1 */
+  denoise: number
+  /** Haut weichzeichnen, 0 … 1 */
+  soft: number
+  filter: CameraFilter
 }
 
 export interface MediaStatus {
@@ -88,10 +110,11 @@ export type MediaCommand =
   | { type: 'fx'; fx: MediaFx }
   | { type: 'loop'; on: boolean }
   | { type: 'rate'; rate: number }
-  | { type: 'ab'; point: 'a' | 'b' | 'clear' }
+  | { type: 'ab'; point: 'a' | 'b' | 'clear'; at?: number }
   | { type: 'seek'; delta: number }
   | { type: 'pip' }
   | { type: 'toggle' }
+  | { type: 'context' }
 
 
 export interface QuickLink {
@@ -186,6 +209,20 @@ export interface TabProblem {
   kind: 'crashed' | 'oom' | 'hung' | 'malware' | 'phishing' | null
   /** bei malware/phishing: die blockierte Adresse */
   url?: string
+}
+
+/** Eine PDF-Datei auf der Festplatte */
+export interface PdfFile {
+  path: string
+  name: string
+  size: number
+}
+
+/** Gespeicherte Unterschrift (PNG als data:-URL, verschlüsselt abgelegt) */
+export interface PdfSignature {
+  id: string
+  name: string
+  dataUrl: string
 }
 
 export interface DownloadEntry {
@@ -405,6 +442,29 @@ export interface BrowserAPI {
     /** nicht abspielbare Datei mit dem Windows-Standardprogramm öffnen */
     openExternal(path: string): Promise<void>
   }
+  pdf: {
+    /** PDF-Dateien über den Windows-Dialog wählen */
+    pick(multi?: boolean): Promise<PdfFile[]>
+    /** Inhalt einer PDF-Datei lesen */
+    read(path: string): Promise<Uint8Array>
+    /** speichern: mit path direkt überschreiben, sonst (oder mit saveAs) „Speichern unter“-Dialog */
+    save(bytes: Uint8Array, suggestedName: string, path?: string, saveAs?: boolean): Promise<PdfFile | null>
+    /** mehrere Dateien in einen gewählten Ordner schreiben → Ordnerpfad */
+    saveMany(files: { name: string; bytes: Uint8Array }[]): Promise<string | null>
+    /** Bilder wählen (für Bild einfügen / Bilder → PDF) */
+    pickImages(multi?: boolean): Promise<{ name: string; mime: string; bytes: Uint8Array }[]>
+    /** Schrift-, CMap- und WASM-Daten von pdf.js (lokal gebündelt) */
+    asset(kind: string, filename: string): Promise<Uint8Array>
+    /** Info zu einer hineingezogenen oder heruntergeladenen PDF */
+    info(path: string): Promise<PdfFile | null>
+    /** Hauptprozess möchte eine PDF im Editor öffnen (z. B. angeklickter PDF-Link) */
+    onOpen(cb: (file: PdfFile) => void): () => void
+    signatures: {
+      list(): Promise<PdfSignature[]>
+      save(name: string, dataUrl: string): Promise<PdfSignature[]>
+      remove(id: string): Promise<PdfSignature[]>
+    }
+  }
   permissions: {
     /** Antwort auf „Darf diese Seite Kamera/Mikrofon nutzen?“ */
     respond(requestId: string, allow: boolean, remember: boolean): Promise<void>
@@ -448,7 +508,8 @@ export const DEFAULT_SETTINGS: Settings = {
   mediaDevices: { output: null, input: null, camera: null },
   mediaFx: {
     audio: { enabled: false, eq: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0], boost: 100, voice: 0 },
-    video: { enabled: false, brightness: 1, contrast: 1, saturation: 1, sharpen: 0 }
+    video: { enabled: false, brightness: 1, contrast: 1, saturation: 1, sharpen: 0 },
+    camera: { enabled: false, auto: true, brightness: 0, contrast: 1, saturation: 1, warmth: 0, sharpen: 0.3, denoise: 0.5, soft: 0, filter: 'none' }
   },
   mailLinks: [{ name: 'Gmail', url: 'https://mail.google.com/mail/u/0/' }],
   mediaLinks: [
@@ -524,6 +585,17 @@ export const IPC = {
   mediaPick: 'media:pick',
   mediaFileUrl: 'media:file-url',
   mediaOpenExternal: 'media:open-external',
+  pdfPick: 'pdf:pick',
+  pdfRead: 'pdf:read',
+  pdfSave: 'pdf:save',
+  pdfSaveMany: 'pdf:save-many',
+  pdfPickImages: 'pdf:pick-images',
+  pdfAsset: 'pdf:asset',
+  pdfOpen: 'pdf:open',
+  pdfInfo: 'pdf:info',
+  pdfSignatures: 'pdf:signatures',
+  pdfSignatureSave: 'pdf:signature-save',
+  pdfSignatureRemove: 'pdf:signature-remove',
   remoteList: 'remote:list',
   remoteSave: 'remote:save',
   remoteDelete: 'remote:delete',

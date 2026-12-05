@@ -12,6 +12,7 @@ import {
   RotateCw,
   Search,
   Clapperboard,
+  FileText,
   Server,
   Settings,
   Shield,
@@ -48,6 +49,7 @@ interface Props {
   onOpenSettings: (section?: 'adblock' | 'quicklinks') => void
   onOpenRemote: () => void
   onOpenPlayer: () => void
+  onOpenPdf: () => void
   mediaFx: MediaFx
   onMediaFx: (fx: MediaFx) => void
   mailLinks: QuickLink[]
@@ -99,6 +101,8 @@ export const Toolbar = forwardRef<HTMLInputElement, Props>(function Toolbar(prop
         ? 'bärchen://fernzugriff'
         : tab?.kind === 'player'
           ? 'bärchen://player'
+        : tab?.kind === 'pdf'
+          ? tab.pdf?.path ?? 'bärchen://pdf'
         : tab?.remote
           ? `${tab.kind}://${tab.remote.username ? `${tab.remote.username}@` : ''}${tab.remote.host}:${tab.remote.port}`
           : displayUrl(tab?.url ?? '')
@@ -260,6 +264,9 @@ export const Toolbar = forwardRef<HTMLInputElement, Props>(function Toolbar(prop
       <MediaMenu tab={tab} fx={props.mediaFx} onFx={props.onMediaFx} />
       <IconButton label="Medienplayer (lokale Dateien)" onClick={props.onOpenPlayer}>
         <Clapperboard className="size-4" />
+      </IconButton>
+      <IconButton label="PDF-Werkzeug (lesen, ausfüllen, unterschreiben)" onClick={props.onOpenPdf}>
+        <FileText className="size-4" />
       </IconButton>
       <IconButton label="Fernzugriff (SSH, Remote Desktop)" onClick={props.onOpenRemote}>
         <Server className="size-4" />

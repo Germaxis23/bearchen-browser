@@ -1,4 +1,4 @@
-import { Clapperboard, Globe, HatGlasses, LoaderCircle, Monitor, Moon, Plus, Server, SquareTerminal, Settings, Volume2, VolumeX, X } from 'lucide-react'
+import { Clapperboard, FileText, Globe, HatGlasses, LoaderCircle, Monitor, Moon, Plus, Server, SquareTerminal, Settings, Volume2, VolumeX, X } from 'lucide-react'
 import type { Tab } from '@/types'
 import logo from '@/assets/logo.svg'
 
@@ -15,6 +15,7 @@ interface Props {
 
 function TabIcon({ tab }: { tab: Tab }) {
   if (tab.kind === 'settings') return <Settings className="size-4 shrink-0 text-accent" aria-hidden />
+  if (tab.kind === 'pdf') return <FileText className="size-4 shrink-0 text-accent" aria-hidden />
   if (tab.kind === 'player') return <Clapperboard className="size-4 shrink-0 text-accent" aria-hidden />
   if (tab.kind === 'remote') return <Server className="size-4 shrink-0 text-accent" aria-hidden />
   if (tab.kind === 'ssh') return <SquareTerminal className="size-4 shrink-0 text-accent" aria-hidden />

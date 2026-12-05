@@ -1,4 +1,4 @@
-import { app, dialog, shell, type BrowserWindow, type DownloadItem, type Session } from 'electron'
+import { app, dialog, shell, type BrowserWindow, type DownloadItem, type Session, type WebContents } from 'electron'
 import { execFile } from 'node:child_process'
 import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
@@ -22,6 +22,8 @@ const DISGUISED_RE = /\.(pdf|docx?|xlsx?|pptx?|txt|rtf|jpe?g|png|gif|mp[34]|mov|
 interface Deps {
   handle: <T extends unknown[], R>(channel: string, fn: (win: BrowserWindow, ...args: T) => R | Promise<R>) => void
   broadcast: (channel: string, ...args: unknown[]) => void
+  /** angeklickter PDF-Link (keine „Anhang“-Datei): nach der Prüfung im PDF-Editor öffnen */
+  openPdf?: (contents: WebContents | undefined, path: string) => void
 }
 
 const list: DownloadEntry[] = []
@@ -140,8 +142,27 @@ function formatSize(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / 1024 ** 2))} MB`
 }
 
+/** Adressen von PDF-Links, die statt im Chromium-Betrachter im PDF-Werkzeug aufgehen sollen */
+const pdfLinks = new Set<string>()
+
 export function attachDownloads(ses: Session): void {
-  ses.on('will-download', (_e, item) => {
+  // Angeklickte PDF-Links (Hauptfenster einer Seite) als Download umleiten; nach der Prüfung
+  // öffnet sie das PDF-Werkzeug. PDFs in eingebetteten Rahmen zeigt weiter Chromium an.
+  ses.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (d, callback) => {
+    const headers = d.responseHeaders
+    if (d.resourceType !== 'mainFrame' || d.method !== 'GET' || d.statusCode < 200 || d.statusCode >= 300 || !headers) return callback({})
+    const get = (name: string): string => Object.entries(headers).find(([k]) => k.toLowerCase() === name)?.[1]?.[0] ?? ''
+    if (!/^application\/(x-)?pdf/i.test(get('content-type')) || /^\s*attachment/i.test(get('content-disposition'))) return callback({})
+    const next: Record<string, string[]> = {}
+    for (const [k, v] of Object.entries(headers)) if (k.toLowerCase() !== 'content-disposition') next[k] = v
+    next['Content-Disposition'] = ['attachment']
+    pdfLinks.add(d.url)
+    if (pdfLinks.size > 50) pdfLinks.delete(pdfLinks.values().next().value!)
+    callback({ responseHeaders: next })
+  })
+
+  ses.on('will-download', (_e, item, contents) => {
+    const inlinePdf = pdfLinks.delete(item.getURL())
     const dir = app.getPath('downloads')
     const path = uniquePath(dir, item.getFilename() || 'download')
     item.setSavePath(path)
@@ -174,11 +195,16 @@ export function attachDownloads(ses: Session): void {
       emit(true)
       if (state !== 'completed') return
       markOfTheWeb(path, entry.url)
-      if (settingsStore.get().downloadScan) void check(entry)
-      else {
-        entry.check = { status: 'skipped', notes: ['Prüfung ist ausgeschaltet.'] }
-        emit(true)
-      }
+      const checked = settingsStore.get().downloadScan
+        ? check(entry)
+        : Promise.resolve().then(() => {
+            entry.check = { status: 'skipped', notes: ['Prüfung ist ausgeschaltet.'] }
+            emit(true)
+          })
+      if (inlinePdf)
+        void checked.then(() => {
+          if (entry.check.status !== 'danger' && !entry.removed) deps?.openPdf?.(contents && !contents.isDestroyed() ? contents : undefined, entry.path)
+        })
     })
   })
 }

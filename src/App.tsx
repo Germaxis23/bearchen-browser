@@ -7,6 +7,7 @@ import {
   type AiApp,
   type OpenTabRequest,
   type PagePrompt,
+  type PdfFile,
   type RemoteConnection,
   type Settings,
   type Shortcut,
@@ -21,6 +22,7 @@ import { PromptBar } from '@/components/PromptBar'
 import { PageProblem } from '@/components/PageProblem'
 import { RemotePage } from '@/components/RemotePage'
 import { PlayerTab, type PlayerItem } from '@/components/PlayerTab'
+import { PdfTab } from '@/components/pdf/PdfTab'
 import { initLocalMedia, localMedia } from '@/lib/localMedia'
 import { SshTab } from '@/components/SshTab'
 import { VncTab } from '@/components/VncTab'
@@ -42,7 +44,7 @@ function makeTab(url: string, partition: string, kind: Tab['kind'] = 'web'): Tab
     partition,
     initialUrl: url,
     url,
-    title: kind === 'settings' ? 'Einstellungen' : kind === 'remote' ? 'Fernzugriff' : kind === 'player' ? 'Medienplayer' : '',
+    title: kind === 'settings' ? 'Einstellungen' : kind === 'remote' ? 'Fernzugriff' : kind === 'player' ? 'Medienplayer' : kind === 'pdf' ? 'PDF' : '',
     loading: kind === 'web',
     audible: false,
     muted: false,
@@ -104,6 +106,32 @@ export default function App() {
     setTabs((prev) => [...prev, tab])
     setActiveId(tab.id)
   }, [])
+  // ---------------------------------------------------------------- PDF-Werkzeug
+  /** PDF im eigenen Tab öffnen; dieselbe Datei springt zum vorhandenen Tab. */
+  const openPdf = useCallback((file: PdfFile | null = null) => {
+    const existing = file ? stateRef.current.tabs.find((t) => t.kind === 'pdf' && t.pdf?.path === file.path) : null
+    if (existing) return setActiveId(existing.id)
+    const tab: Tab = { ...makeTab('', 'persist:main', 'pdf'), title: file?.name ?? 'PDF', pdf: file, loading: false }
+    setTabs((prev) => {
+      const idx = prev.findIndex((t) => t.id === stateRef.current.activeId)
+      const next = [...prev]
+      next.splice(idx < 0 ? next.length : idx + 1, 0, tab)
+      return next
+    })
+    setActiveId(tab.id)
+  }, [])
+  useEffect(() => {
+    const off = api.pdf.onOpen((file) => openPdf(file))
+    const onEvent = (e: Event): void => {
+      void api.pdf.info((e as CustomEvent<string>).detail).then((file) => file && openPdf(file))
+    }
+    window.addEventListener('baerchen:pdf', onEvent)
+    return () => {
+      off()
+      window.removeEventListener('baerchen:pdf', onEvent)
+    }
+  }, [openPdf])
+
   // „Im Player öffnen“ aus dem Download-Menü
   useEffect(() => {
     const onPlay = (e: Event): void => {
@@ -147,6 +175,7 @@ export default function App() {
     const idx = current.findIndex((t) => t.id === id)
     if (idx < 0) return
     const tab = current[idx]
+    if (tab.kind === 'pdf' && tab.dirty && !window.confirm(`„${tab.title}“ hat ungespeicherte Änderungen. Trotzdem schließen?`)) return
     if (tab.kind === 'web') closed.current.push({ url: tab.url, partition: tab.partition })
     const rest = current.filter((t) => t.id !== id)
     if (rest.length === 0) {
@@ -378,6 +407,7 @@ export default function App() {
         onOpenSettings={(section) => openSettings(section)}
         onOpenRemote={openRemote}
         onOpenPlayer={() => openPlayer()}
+        onOpenPdf={() => openPdf()}
         mediaFx={settings.mediaFx}
         onMediaFx={(mediaFx) => changeSettings({ mediaFx })}
         mailLinks={settings.mailLinks}
@@ -432,6 +462,17 @@ export default function App() {
         {tabs.some((t) => t.kind === 'player') && (
           <PlayerTab active={activeTab?.kind === 'player'} incoming={playerIncoming} onIncomingHandled={() => setPlayerIncoming([])} />
         )}
+        {tabs
+          .filter((t) => t.kind === 'pdf')
+          .map((t) => (
+            <PdfTab
+              key={t.id}
+              file={t.pdf ?? null}
+              active={t.id === activeId}
+              onTitle={(title, dirty) => updateTab(t.id, { title: dirty ? `● ${title}` : title, dirty })}
+              onOpenUrl={(url) => openTab(url)}
+            />
+          ))}
         {activeTab?.kind === 'remote' && <RemotePage onOpenSession={openSession} onOpenUrl={(url) => openTab(url)} />}
         {activeTab?.kind === 'settings' && (
           <SettingsPage

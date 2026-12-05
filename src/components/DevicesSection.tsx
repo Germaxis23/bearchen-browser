@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Camera, CameraOff, Headphones, Mic, MicOff, Volume2 } from 'lucide-react'
 import type { DevicePrefs, DeviceRef, Settings } from '@shared/types'
+import { CameraFxPanel } from './CameraFxPanel'
 
 /**
  * Einstellungen → Audio & Kamera.
@@ -112,6 +113,17 @@ export function DevicesSection({ settings, onChange }: Props) {
       setError(`Mikrofon nicht verfügbar: ${(e as Error).message}`)
     }
   }
+
+  // Ein-/Ausschalten der Verbesserung braucht einen frischen Kamera-Stream
+  const camFxOn = !!settings.mediaFx.camera?.enabled
+  const firstFx = useRef(true)
+  useEffect(() => {
+    if (firstFx.current) {
+      firstFx.current = false
+      return
+    }
+    if (camStream.current) window.setTimeout(() => void startCam(), 150)
+  }, [camFxOn])
 
   const startCam = async (): Promise<void> => {
     stopCam()
@@ -230,6 +242,7 @@ export function DevicesSection({ settings, onChange }: Props) {
           </button>
         </div>
         {camOn && <video ref={video} autoPlay muted playsInline className="aspect-video w-full max-w-xl rounded-xl bg-black object-contain ring-1 ring-line" />}
+        <CameraFxPanel fx={settings.mediaFx} previewing={camOn} onChange={(camera) => onChange({ mediaFx: { ...settings.mediaFx, camera } })} />
         {error && <p className="text-sm text-danger">{error}</p>}
       </section>
     </>

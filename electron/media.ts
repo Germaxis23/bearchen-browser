@@ -3,8 +3,11 @@ import { createReadStream, existsSync, statSync } from 'node:fs'
 import { basename, extname } from 'node:path'
 import { Readable } from 'node:stream'
 import { randomBytes } from 'node:crypto'
-import { IPC, WEB_IPC, type DevicePrefs, type MediaCommand, type MediaFx, type MediaStatus, type Settings } from '@shared/types'
+import { IPC, WEB_IPC, type CameraFilter, type DevicePrefs, type MediaCommand, type MediaFx, type MediaStatus, type Settings } from '@shared/types'
+
 import { settingsStore } from './settings'
+
+const CAMERA_FILTERS: CameraFilter[] = ['none', 'warm', 'cool', 'vivid', 'bw', 'sepia', 'cinema', 'beauty']
 
 /**
  * Medien im Main-Process:
@@ -78,6 +81,18 @@ function isStatus(v: unknown): v is MediaStatus {
   return !!s && typeof s === 'object' && typeof s.count === 'number' && typeof s.rate === 'number'
 }
 
+/** Befehl an genau einen Frame (z. B. den rechtsgeklickten). */
+export async function frameCommand(frame: Electron.WebFrameMain, cmd: MediaCommand): Promise<MediaStatus | null> {
+  const res = await frame.executeJavaScript(helperCall(cmd), cmd.type === 'pip' || cmd.type === 'toggle').catch(() => null)
+  return isStatus(res) ? res : null
+}
+
+/** Standbild des Videos in diesem Frame als PNG-Daten-URL. */
+export async function frameSnapshot(frame: Electron.WebFrameMain): Promise<string | null> {
+  const res = await frame.executeJavaScript(`globalThis[Symbol.for('baerchen.media')]?.snapshot() ?? null`).catch(() => null)
+  return typeof res === 'string' && res.startsWith('data:image/png;base64,') && res.length < 60_000_000 ? res : null
+}
+
 /** Befehl an alle Frames eines Tabs; Antwort vom Frame mit dem spielenden/meisten Medien. */
 async function sendCommand(wcId: number, cmd: MediaCommand): Promise<MediaStatus | null> {
   const wc = webContents.fromId(wcId)
@@ -143,6 +158,18 @@ export function cleanMediaSettings(clean: Partial<Settings>): void {
         contrast: n(f?.video?.contrast, 0.5, 1.5, 1),
         saturation: n(f?.video?.saturation, 0, 2, 1),
         sharpen: n(f?.video?.sharpen, 0, 1, 0)
+      },
+      camera: {
+        enabled: !!f?.camera?.enabled,
+        auto: f?.camera?.auto !== false,
+        brightness: n(f?.camera?.brightness, -1, 1, 0),
+        contrast: n(f?.camera?.contrast, 0.5, 1.5, 1),
+        saturation: n(f?.camera?.saturation, 0, 2, 1),
+        warmth: n(f?.camera?.warmth, -1, 1, 0),
+        sharpen: n(f?.camera?.sharpen, 0, 1, 0.3),
+        denoise: n(f?.camera?.denoise, 0, 1, 0.5),
+        soft: n(f?.camera?.soft, 0, 1, 0),
+        filter: CAMERA_FILTERS.includes(f?.camera?.filter as CameraFilter) ? (f!.camera!.filter as CameraFilter) : 'none'
       }
     }
   }

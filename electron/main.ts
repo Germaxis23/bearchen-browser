@@ -1,6 +1,7 @@
-import { app, BrowserWindow, clipboard, ipcMain, Menu, session, shell, webContents, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, nativeImage, session, shell, webContents, type IpcMainInvokeEvent, type WebContents } from 'electron'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { IPC, type AiApp, type OpenTabRequest, type QuickLink, type Settings, type Shortcut } from '@shared/types'
+import { IPC, type AiApp, type MediaCommand, type MediaStatus, type OpenTabRequest, type QuickLink, type Settings, type Shortcut } from '@shared/types'
 import { adBlocker } from './adblocker'
 import { darkMode } from './darkmode'
 import { extensionManager } from './extensions'
@@ -23,9 +24,10 @@ import { initOtp } from './otp'
 import { initMemoryGuard, watchPage } from './memory'
 import { shield } from './shield'
 import { initDownloads } from './downloads'
+import { initPdf, pdfInfo } from './pdf'
 import { initRemote } from './remote'
 import { initSitePermissions } from './sitePermissions'
-import { cleanMediaSettings, initMedia, onMediaSettingsChanged, registerMediaScheme } from './media'
+import { cleanMediaSettings, frameCommand, frameSnapshot, initMedia, onMediaSettingsChanged, registerMediaScheme } from './media'
 import { checkForUpdates, getUpdateState, initUpdater, installUpdate, onUpdateState } from './updater'
 import { attachLoginIdentity, CHROME_USER_AGENT, sanitizeUserAgent } from './useragent'
 
@@ -120,9 +122,111 @@ function attachShortcuts(contents: WebContents): void {
 // ---------------------------------------------------------------------------
 // Kontextmenü für Webseiten
 // ---------------------------------------------------------------------------
+const fmtTime = (s: number): string => {
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  const sec = String(Math.floor(s % 60)).padStart(2, '0')
+  return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
+}
+
+/** Link zur Seite mit aktueller Zeit (YouTube versteht ?t=…). */
+function linkAtTime(pageUrl: string, time: number): string {
+  try {
+    const u = new URL(pageUrl)
+    if (/(^|\.)youtube\.com$|^youtu\.be$/.test(u.hostname)) u.searchParams.set('t', `${Math.floor(time)}s`)
+    return u.href
+  } catch {
+    return pageUrl
+  }
+}
+
+async function saveSnapshot(contents: WebContents, frame: Electron.WebFrameMain, toClipboard: boolean): Promise<void> {
+  const data = await frameSnapshot(frame)
+  if (!data) {
+    void dialog.showMessageBox({ type: 'info', message: 'Standbild nicht möglich', detail: 'Dieses Video ist kopiergeschützt oder kommt von einem fremden Server.' })
+    return
+  }
+  const img = nativeImage.createFromDataURL(data)
+  if (toClipboard) return clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(img.toPNG())], { type: 'image/png' }) })])
+  const dir = join(app.getPath('pictures'), 'Bärchen Standbilder')
+  mkdirSync(dir, { recursive: true })
+  const title = (contents.getTitle() || 'Video').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)
+  const file = join(dir, `${title} ${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.png`)
+  writeFileSync(file, img.toPNG())
+  shell.showItemInFolder(file)
+}
+
+/** Menüpunkte für ein rechtsgeklicktes Video (Loop, A–B, Tempo, Standbild …). */
+function videoMenu(contents: WebContents, frame: Electron.WebFrameMain, s: MediaStatus): Electron.MenuItemConstructorOptions[] {
+  const run = (cmd: MediaCommand): void => void frameCommand(frame, cmd)
+  const fx = settingsStore.get().mediaFx
+  return [
+    { label: s.playing ? 'Pause' : 'Abspielen', click: () => run({ type: 'toggle' }) },
+    { label: 'Endlos-Loop', type: 'checkbox', checked: s.loop, click: () => run({ type: 'loop', on: !s.loop }) },
+    {
+      label: 'Abschnitt wiederholen (A–B)',
+      submenu: [
+        { label: `Anfang (A) hier setzen – ${fmtTime(s.time)}${s.a !== null ? ` (bisher ${fmtTime(s.a)})` : ''}`, click: () => run({ type: 'ab', point: 'a', at: s.time }) },
+        { label: `Ende (B) hier setzen – ${fmtTime(s.time)}${s.b !== null ? ` (bisher ${fmtTime(s.b)})` : ''}`, click: () => run({ type: 'ab', point: 'b', at: s.time }) },
+        { type: 'separator' },
+        { label: 'A–B aufheben', enabled: s.a !== null || s.b !== null, click: () => run({ type: 'ab', point: 'clear' }) }
+      ]
+    },
+    {
+      label: `Geschwindigkeit (${String(s.rate).replace('.', ',')}×)`,
+      submenu: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 3].map((r) => ({
+        label: r === 1 ? 'Normal' : `${String(r).replace('.', ',')}×`,
+        type: 'radio' as const,
+        checked: Math.abs(s.rate - r) < 0.01,
+        click: () => run({ type: 'rate', rate: r })
+      }))
+    },
+    { label: '10 Sekunden zurück', click: () => run({ type: 'seek', delta: -10 }) },
+    { label: '10 Sekunden vor', click: () => run({ type: 'seek', delta: 10 }) },
+    { type: 'separator' },
+    { label: 'Bild-in-Bild', type: 'checkbox', checked: s.pip, click: () => run({ type: 'pip' }) },
+    { label: 'Standbild speichern', click: () => void saveSnapshot(contents, frame, false) },
+    { label: 'Standbild kopieren', click: () => void saveSnapshot(contents, frame, true) },
+    { label: `Link ab ${fmtTime(s.time)} kopieren`, click: () => clipboard.writeText(linkAtTime(contents.getURL(), s.time)) },
+    { type: 'separator' },
+    {
+      label: 'Klangverbesserung (EQ)',
+      type: 'checkbox',
+      checked: fx.audio.enabled,
+      enabled: !s.fxBlocked,
+      click: () => updateSettings({ mediaFx: { ...fx, audio: { ...fx.audio, enabled: !fx.audio.enabled } } })
+    },
+    {
+      label: 'Stimmen-Booster',
+      type: 'checkbox',
+      checked: fx.audio.enabled && fx.audio.voice > 0,
+      enabled: !s.fxBlocked,
+      click: () => {
+        const on = !(fx.audio.enabled && fx.audio.voice > 0)
+        updateSettings({ mediaFx: { ...fx, audio: { ...fx.audio, enabled: on || fx.audio.enabled, voice: on ? 0.6 : 0 } } })
+      }
+    },
+    {
+      label: 'Bildverbesserung',
+      type: 'checkbox',
+      checked: fx.video.enabled,
+      click: () => updateSettings({ mediaFx: { ...fx, video: { ...fx.video, enabled: !fx.video.enabled, contrast: fx.video.enabled ? fx.video.contrast : Math.max(fx.video.contrast, 1.08), saturation: fx.video.enabled ? fx.video.saturation : Math.max(fx.video.saturation, 1.12), sharpen: fx.video.enabled ? fx.video.sharpen : Math.max(fx.video.sharpen, 0.25) } } })
+    },
+    { type: 'separator' },
+    { label: 'Tipp: Shift + Rechtsklick zeigt das Menü der Webseite', enabled: false },
+    { type: 'separator' }
+  ]
+}
+
 function attachContextMenu(contents: WebContents): void {
-  contents.on('context-menu', (_e, params) => {
+  contents.on('context-menu', async (_e, params) => {
     const template: Electron.MenuItemConstructorOptions[] = []
+    // Rechtsklick auf ein Video? (der Medien-Helfer in der Seite hat es sich gemerkt)
+    const frame = params.frame
+    if (frame && !frame.detached) {
+      const s = await frameCommand(frame, { type: 'context' })
+      if (s && s.count > 0) template.push(...videoMenu(contents, frame, s))
+    }
     const openTab = (req: OpenTabRequest): void => openTabFrom(contents, req)
     if (params.linkURL) {
       template.push(
@@ -384,6 +488,29 @@ function cleanLinks(v: unknown): QuickLink[] {
   return out
 }
 
+/** Einstellungen prüfen, speichern und überall anwenden (Oberfläche, Webseiten). */
+function updateSettings(patch: Partial<Settings>): Settings {
+  const clean: Partial<Settings> = {}
+  for (const [k, v] of Object.entries(patch ?? {})) {
+    if (SETTINGS_KEYS.has(k as keyof Settings)) (clean as Record<string, unknown>)[k] = v
+  }
+  if (clean.profiles) {
+    clean.profiles = [...new Set(['main', ...clean.profiles.map((p) => p.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)).filter(Boolean)])]
+  }
+  for (const k of ['mailLinks', 'mediaLinks'] as const) if (k in clean) clean[k] = cleanLinks(clean[k])
+  if ('tabSleepMinutes' in clean) clean.tabSleepMinutes = Math.min(1440, Math.max(0, Math.round(Number(clean.tabSleepMinutes) || 0)))
+  for (const k of ['savePasswords', 'otpFromGmail', 'shieldEnabled', 'downloadScan'] as const) if (k in clean) clean[k] = !!clean[k]
+  if (clean.mapsProvider && clean.mapsProvider !== 'google' && clean.mapsProvider !== 'apple') delete clean.mapsProvider
+  cleanMediaSettings(clean)
+  const next = settingsStore.patch(clean)
+  onMediaSettingsChanged(clean, next)
+  if (clean.filterLists) void adBlocker.refresh(false)
+  if (clean.webDarkMode !== undefined) darkMode.setEnabled(!!next.webDarkMode)
+  for (const p of next.profiles) getBrowsingSession(p === 'main' ? 'persist:main' : `persist:profile-${p}`)
+  broadcast(IPC.settingsChanged, next)
+  return next
+}
+
 function registerIpc(): void {
   handle(IPC.appInfo, () => ({ version: app.getVersion(), packaged: app.isPackaged }))
   handle(IPC.appResources, () => getResourceReport())
@@ -391,7 +518,16 @@ function registerIpc(): void {
   initOtp({ handle, sendToHost })
   initMemoryGuard({ handle, broadcast, sendToHost })
   shield.init({ sendToHost })
-  initDownloads({ handle, broadcast })
+  initDownloads({
+    handle,
+    broadcast,
+    openPdf: (contents, path) => {
+      const file = pdfInfo(path)
+      const win = contents ? hostWindowOf(contents) : isUiWindow(lastFocused) ? lastFocused : ([...uiWindows][0] ?? null)
+      if (file && win && !win.isDestroyed()) win.webContents.send(IPC.pdfOpen, file)
+    }
+  })
+  initPdf({ handle })
   initRemote(handle)
   initMedia(handle)
   initSitePermissions({ handle, sendToHost })
@@ -409,27 +545,7 @@ function registerIpc(): void {
     void wc.loadURL(target.href)
   })
   handle(IPC.settingsGet, () => settingsStore.get())
-  handle(IPC.settingsSet, (_win, patch: Partial<Settings>) => {
-    const clean: Partial<Settings> = {}
-    for (const [k, v] of Object.entries(patch ?? {})) {
-      if (SETTINGS_KEYS.has(k as keyof Settings)) (clean as Record<string, unknown>)[k] = v
-    }
-    if (clean.profiles) {
-      clean.profiles = [...new Set(['main', ...clean.profiles.map((p) => p.toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32)).filter(Boolean)])]
-    }
-    for (const k of ['mailLinks', 'mediaLinks'] as const) if (k in clean) clean[k] = cleanLinks(clean[k])
-    if ('tabSleepMinutes' in clean) clean.tabSleepMinutes = Math.min(1440, Math.max(0, Math.round(Number(clean.tabSleepMinutes) || 0)))
-    for (const k of ['savePasswords', 'otpFromGmail', 'shieldEnabled', 'downloadScan'] as const) if (k in clean) clean[k] = !!clean[k]
-    if (clean.mapsProvider && clean.mapsProvider !== 'google' && clean.mapsProvider !== 'apple') delete clean.mapsProvider
-    cleanMediaSettings(clean)
-    const next = settingsStore.patch(clean)
-    onMediaSettingsChanged(clean, next)
-    if (clean.filterLists) void adBlocker.refresh(false)
-    if (clean.webDarkMode !== undefined) darkMode.setEnabled(!!next.webDarkMode)
-    for (const p of next.profiles) getBrowsingSession(p === 'main' ? 'persist:main' : `persist:profile-${p}`)
-    broadcast(IPC.settingsChanged, next)
-    return next
-  })
+  handle(IPC.settingsSet, (_win, patch: Partial<Settings>) => updateSettings(patch))
 
   handle(IPC.adblockStatus, () => adBlocker.getStatus())
   handle(IPC.adblockSetEnabled, (_w, enabled: boolean) => adBlocker.setEnabled(!!enabled))
