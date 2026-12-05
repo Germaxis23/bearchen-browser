@@ -17,6 +17,22 @@ let state: UpdateState = { status: app.isPackaged ? 'idle' : 'disabled' }
 let listener: Listener | null = null
 let started = false
 
+/** Wandelt technische Fehler von electron-updater in eine kurze, verständliche Meldung um. */
+export function friendlyUpdateError(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err ?? '')
+  if (/latest\.yml/i.test(msg) && /404/.test(msg)) {
+    return 'Ein neues Update wird gerade veröffentlicht. Bitte in ein paar Minuten erneut suchen.'
+  }
+  if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|ERR_INTERNET_DISCONNECTED|net::ERR_/i.test(msg)) {
+    return 'Keine Verbindung zu GitHub. Bitte Internetverbindung prüfen.'
+  }
+  if (/\b(403|429)\b/.test(msg)) return 'GitHub hat die Anfrage vorübergehend begrenzt. Bitte später erneut versuchen.'
+  if (/sha512|checksum/i.test(msg)) return 'Der Download war beschädigt. Bitte erneut nach Updates suchen.'
+  // Sonst nur die erste, gekürzte Zeile zeigen – der volle Text landet im Log
+  const first = msg.split(/\r?\n/)[0].trim()
+  return first.length > 160 ? `${first.slice(0, 160)}…` : first || 'Unbekannter Fehler beim Update.'
+}
+
 function setState(next: UpdateState): void {
   state = next
   listener?.(state)
@@ -45,7 +61,10 @@ export function initUpdater(): void {
     setState({ status: 'downloading', version: state.version, percent: Math.round(p.percent) })
   )
   autoUpdater.on('update-downloaded', (info) => setState({ status: 'downloaded', version: info.version }))
-  autoUpdater.on('error', (err) => setState({ status: 'error', error: err?.message ?? String(err) }))
+  autoUpdater.on('error', (err) => {
+    console.error('[updater]', err)
+    setState({ status: 'error', error: friendlyUpdateError(err) })
+  })
 
   void checkForUpdates()
   // alle 4 Stunden erneut prüfen
@@ -57,7 +76,8 @@ export async function checkForUpdates(): Promise<UpdateState> {
   try {
     await autoUpdater.checkForUpdates()
   } catch (err) {
-    setState({ status: 'error', error: (err as Error).message })
+    console.error('[updater]', err)
+    setState({ status: 'error', error: friendlyUpdateError(err) })
   }
   return state
 }
